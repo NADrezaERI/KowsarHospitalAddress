@@ -1,445 +1,397 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f766e" />
-  <title>سامانه ثبت نشانی پرسنل بیمارستان کوثر</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>سامانه انتخاب موقعیت مکانی</title>
 
-  <!-- MapLibre: نقشه تعاملی با امکان جابه‌جایی و چرخش با دو انگشت -->
-  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
-  <script src="https://unpkg.com/@maplibre/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="https://tapi.bale.ai/miniapp.js?3"></script>
+    <!-- Bale Mini App SDK — must be first -->
+    <script src="https://tapi.bale.ai/miniapp.js"></script>
 
-  <style>
-    :root {
-      --primary: #0f766e;
-      --primary-dark: #115e59;
-      --ink: #172b3a;
-      --muted: #64748b;
-      --line: #e2e8f0;
-      --surface: #ffffff;
-      --bg: #f3f7f8;
-      --danger: #b91c1c;
-      --success: #15803d;
-      --shadow: 0 12px 34px rgba(15, 40, 55, .10);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: Tahoma, Arial, sans-serif;
-      line-height: 1.8;
-    }
-    button, input { font: inherit; }
-    .page { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
-    .header {
-      background: linear-gradient(135deg, #0f766e, #164e63);
-      color: white; border-radius: 20px; padding: 18px;
-      box-shadow: var(--shadow); margin-bottom: 14px;
-    }
-    .header h1 { font-size: 19px; margin: 0 0 5px; }
-    .header p { margin: 0; font-size: 12px; opacity: .92; }
-    .card {
-      background: var(--surface); border: 1px solid var(--line);
-      border-radius: 18px; padding: 15px; margin-bottom: 13px;
-      box-shadow: 0 4px 16px rgba(15, 40, 55, .045);
-    }
-    .status { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
-    .dot { width:9px; height:9px; border-radius:50%; background:#94a3b8; flex:none; }
-    .dot.ok { background:#16a34a; }
-    .dot.bad { background:#dc2626; }
-    .section-title { font-weight:700; font-size:15px; margin:0 0 8px; }
-    .hint { color:var(--muted); font-size:12px; margin:0 0 10px; }
-    .search-row { display:flex; gap:8px; }
-    input[type="text"] {
-      width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:12px;
-      padding:11px 12px; background:#fff; outline:none;
-    }
-    input[type="text"]:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(15,118,110,.10); }
-    button {
-      border:0; border-radius:12px; padding:10px 14px; cursor:pointer;
-      font-weight:700; transition:transform .08s ease, opacity .15s ease;
-    }
-    button:active { transform:scale(.98); }
-    button:disabled { opacity:.55; cursor:not-allowed; }
-    .btn-primary { background:var(--primary); color:white; }
-    .btn-primary:hover { background:var(--primary-dark); }
-    .btn-light { background:#e6f3f1; color:#115e59; }
-    .btn-outline { background:#fff; color:var(--ink); border:1px solid var(--line); }
-    #map {
-      height: min(53vh, 430px); min-height:300px; width:100%;
-      border-radius:15px; overflow:hidden; background:#dbeafe;
-    }
-    .map-tools { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-    .map-tools button { flex:1 1 140px; }
-    .coords {
-      display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;
-      color:var(--muted); font-size:12px;
-    }
-    .coord-chip { background:#f1f5f9; border-radius:9px; padding:4px 9px; direction:ltr; }
-    .address-box {
-      background:#f8fafc; border:1px solid var(--line); border-radius:12px;
-      padding:11px 12px; min-height:48px; font-size:13px; color:#334155;
-    }
-    .actions { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
-    .actions button { min-height:46px; }
-    .notice {
-      border-radius:12px; padding:10px 12px; font-size:12px; margin-top:10px;
-      background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe;
-    }
-    .notice.error { background:#fef2f2; color:#991b1b; border-color:#fecaca; }
-    .notice.success { background:#f0fdf4; color:#166534; border-color:#bbf7d0; }
-    .hidden { display:none !important; }
-    .spinner {
-      display:inline-block; width:14px; height:14px; border:2px solid currentColor;
-      border-left-color:transparent; border-radius:50%; animation:spin .7s linear infinite;
-      vertical-align:middle; margin-left:5px;
-    }
-    @keyframes spin { to { transform:rotate(360deg); } }
-    .footer { text-align:center; color:#94a3b8; font-size:10px; padding:8px 0 0; }
-    .maplibregl-ctrl-attrib { font-size:9px !important; }
-    @media (max-width:420px) {
-      .page { padding:10px; }
-      .header { padding:15px; }
-      #map { min-height:285px; }
-      .actions { grid-template-columns:1fr; }
-    }
-  </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css" rel="stylesheet">
+    <script src="https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js"></script>
+
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Vazirmatn', Tahoma, sans-serif; background: #f3f5f8; color: #263238; }
+        header { background: #1565c0; color: white; padding: 22px 15px; text-align: center; }
+        header h2 { margin: 0; font-size: 23px; }
+        header p { margin: 8px 0 0; font-size: 14px; }
+        .container { max-width: 1100px; margin: 15px auto; padding: 12px; }
+        .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
+        .search-box input { flex: 1; min-width: 0; padding: 13px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; }
+        .search-box input:focus { border-color: #1565c0; }
+        button { border: none; padding: 12px 16px; border-radius: 8px; background: #1565c0; color: white; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        #map { width: 100%; height: 550px; border-radius: 12px; border: 1px solid #ccc; overflow: hidden; }
+        #searchResults { display: none; background: white; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+        .search-result { display: block; width: 100%; text-align: right; background: white; color: #263238; border-radius: 0; border-bottom: 1px solid #eee; padding: 13px; font-weight: 400; }
+        .search-result:hover { background: #f1f5f9; }
+        .map-hint { background: #e8f1ff; color: #174a83; border-radius: 8px; padding: 13px; margin-top: 12px; font-size: 13px; line-height: 2; }
+        .coordinates { background: white; padding: 20px; margin-top: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+        .coordinates h3 { margin-top: 0; font-size: 18px; }
+        .coordinate-row { display: flex; align-items: center; gap: 8px; margin: 14px 0; }
+        .coordinate-row label { width: 100px; font-weight: 600; }
+        .coordinate-row input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; direction: ltr; text-align: center; font-family: Arial, sans-serif; }
+        .buttons { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 18px; }
+        .buttons button { flex: 1 1 180px; }
+        .gps { background: #00897b; }
+        .reset { background: #757575; }
+        #status { margin-top: 15px; color: #555; font-size: 13px; line-height: 1.8; }
+        .confirmation { display: none; background: white; border: 2px solid #1565c0; border-radius: 12px; padding: 20px; margin-top: 15px; }
+        .confirmation h3 { margin-top: 0; color: #1565c0; }
+        #selectedAddress { background: #f3f5f8; padding: 14px; border-radius: 8px; line-height: 2; overflow-wrap: anywhere; font-size: 14px; }
+        .confirm-buttons { display: flex; gap: 10px; margin-top: 18px; }
+        .yes-button { background: #00897b; flex: 1; }
+        .no-button { background: #d32f2f; flex: 1; }
+        .maplibregl-ctrl-group { border-radius: 8px !important; }
+
+        #authOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
+        #authOverlay .auth-card { background: white; border-radius: 14px; padding: 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+        #authOverlay h3 { margin: 0 0 12px; color: #1565c0; }
+        #authOverlay p { font-size: 14px; line-height: 1.8; color: #444; }
+        #authOverlay .spinner { width: 36px; height: 36px; border: 4px solid #e0e0e0; border-top-color: #1565c0; border-radius: 50%; margin: 16px auto; animation: spin 0.9s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #registerForm { display: none; text-align: right; margin-top: 16px; }
+        #registerForm input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; font-size: 14px; }
+        #registerForm button { width: 100%; background: #00897b; }
+
+        @media(max-width: 600px) {
+            .container { padding: 8px; }
+            header h2 { font-size: 19px; }
+            #map { height: 60vh; min-height: 380px; max-height: 600px; }
+            .coordinate-row { flex-wrap: wrap; }
+            .coordinate-row label { width: 100%; }
+            .coordinate-row input { width: 100%; }
+            .buttons button { flex: 1 1 45%; }
+            .confirm-buttons button { font-size: 13px; padding: 12px 8px; }
+        }
+    </style>
 </head>
-
 <body>
-  <main class="page">
-    <header class="header">
-      <h1>سامانه ثبت نشانی پرسنل بیمارستان کوثر</h1>
-      <p>لطفاً محل سکونت خود را روی نقشه مشخص و پس از بررسی، ثبت کنید.</p>
-    </header>
 
-    <section class="card">
-      <div class="status">
-        <span id="statusDot" class="dot"></span>
-        <span id="statusText">در حال بررسی اتصال و شناسایی هویت...</span>
-      </div>
-      <div id="identityNotice" class="notice hidden"></div>
-    </section>
+<div id="authOverlay">
+    <div class="auth-card">
+        <h3>در حال شناسایی هویت...</h3>
+        <p id="authMessage">لطفاً منتظر بمانید.</p>
+        <div class="spinner" id="authSpinner"></div>
+        <div id="registerForm">
+            <p>هویت شما در سامانه ثبت نشده است. لطفاً اطلاعات خود را وارد کنید:</p>
+            <input type="text" id="regName" placeholder="نام و نام خانوادگی" />
+            <input type="text" id="regPhone" placeholder="شماره تماس (مثال: 09121234567)" />
+            <button onclick="submitRegistration()">ثبت و ادامه</button>
+        </div>
+    </div>
+</div>
 
-    <section id="mapSection" class="card hidden">
-      <h2 class="section-title">۱. جست‌وجوی نشانی</h2>
-      <p class="hint">نام شهر، خیابان، محله یا مکان موردنظر را وارد کنید.</p>
-      <div class="search-row">
-        <input id="searchInput" type="text" placeholder="مثلاً: شیراز، معالی‌آباد..." autocomplete="off" />
-        <button id="searchBtn" class="btn-light" type="button">جست‌وجو</button>
-      </div>
-      <div id="searchNotice" class="hint" style="margin-top:7px"></div>
-    </section>
+<header>
+    <h2>سامانه انتخاب موقعیت مکانی</h2>
+    <p>موقعیت موردنظر خود را انتخاب و آدرس آن را تأیید کنید</p>
+</header>
 
-    <section id="mapCard" class="card hidden">
-      <h2 class="section-title">۲. انتخاب محل روی نقشه</h2>
-      <p class="hint">نشانگر را با لمس نقشه جابه‌جا کنید. برای چرخاندن نقشه از حرکت دو انگشت استفاده کنید.</p>
-      <div id="map" aria-label="نقشه انتخاب نشانی"></div>
-      <div class="map-tools">
-        <button id="myLocationBtn" class="btn-outline" type="button">موقعیت فعلی من</button>
-        <button id="resetMapBtn" class="btn-outline" type="button">بازگشت به محدوده شیراز</button>
-      </div>
-      <div class="coords">
-        <span>عرض جغرافیایی: <span id="latValue" class="coord-chip">—</span></span>
-        <span>طول جغرافیایی: <span id="lngValue" class="coord-chip">—</span></span>
-      </div>
-    </section>
-
-    <section id="confirmCard" class="card hidden">
-      <h2 class="section-title">۳. بررسی و تأیید نشانی</h2>
-      <p class="hint">نشانی تقریبی استخراج‌شده از نقشه در کادر زیر نمایش داده می‌شود. در صورت نیاز می‌توانید آن را ویرایش کنید.</p>
-      <div id="addressText" class="address-box">ابتدا محل موردنظر را روی نقشه انتخاب کنید.</div>
-      <div style="margin-top:10px">
-        <input id="addressEdit" type="text" placeholder="در صورت نیاز، نشانی دقیق‌تر را وارد کنید..." />
-      </div>
-      <div class="notice">توجه: موقعیت انتخاب‌شده و متن نشانی پس از تأیید برای پرونده پرسنلی شما ثبت می‌شود.</div>
-      <div class="actions" style="margin-top:12px">
-        <button id="saveBtn" class="btn-primary" type="button" disabled>تأیید و ثبت نشانی</button>
-        <button id="chooseAgainBtn" class="btn-outline" type="button">انتخاب مجدد موقعیت</button>
-      </div>
-      <div id="saveNotice" class="notice hidden" role="status"></div>
-    </section>
-
-    <div class="footer">بیمارستان کوثر · سامانه ثبت نشانی پرسنل</div>
-  </main>
+<div class="container">
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="نام شهر، خیابان یا آدرس را وارد کنید...">
+        <button id="searchButton" onclick="searchLocation()">جستجو</button>
+    </div>
+    <div id="searchResults"></div>
+    <div id="map"></div>
+    <div class="map-hint">
+        <strong>راهنمای استفاده از نقشه:</strong><br>
+        • حرکت نقشه: با یک انگشت نقشه را جابه‌جا کنید.<br>
+        • بزرگ‌نمایی و چرخش: از دو انگشت استفاده کنید.<br>
+        • انتخاب موقعیت: روی نقطه موردنظر لمس کنید.
+    </div>
+    <div class="coordinates">
+        <h3>مختصات موقعیت انتخاب‌شده</h3>
+        <div class="coordinate-row">
+            <label>عرض جغرافیایی:</label>
+            <input type="text" id="latitude" readonly placeholder="انتخاب نشده">
+        </div>
+        <div class="coordinate-row">
+            <label>طول جغرافیایی:</label>
+            <input type="text" id="longitude" readonly placeholder="انتخاب نشده">
+        </div>
+        <div class="buttons">
+            <button class="gps" onclick="findMyLocation()">موقعیت فعلی من</button>
+            <button class="reset" onclick="resetMap()">بازگشت به موقعیت اولیه</button>
+        </div>
+        <div id="status">برای انتخاب موقعیت، روی نقشه لمس کنید یا از قسمت جستجو استفاده کنید.</div>
+    </div>
+    <div class="confirmation" id="confirmation">
+        <h3>تأیید موقعیت انتخاب‌شده</h3>
+        <p>آیا آدرس نمایش‌داده‌شده مربوط به موقعیت موردنظر شماست؟</p>
+        <div id="selectedAddress">در حال دریافت آدرس...</div>
+        <div class="confirm-buttons">
+            <button class="yes-button" id="yesButton" onclick="confirmAndSubmit()">بله، تأیید و ارسال</button>
+            <button class="no-button" onclick="rejectLocation()">خیر، انتخاب مجدد</button>
+        </div>
+    </div>
+</div>
 
 <script>
-(() => {
-  "use strict";
+// ★★★ Replace with your actual tunnel address ★★★
+const API_BASE = 'https://ntsc-trustees-pulse-project.trycloudflare.com';
 
-  /*
-   * پس از راه‌اندازی Cloudflare Tunnel، آدرس HTTPS سرور ویندوز را اینجا قرار دهید.
-   * نمونه: const API_BASE = "https://your-subdomain.example.com";
-   * در انتهای آدرس / نگذارید.
-   */
-  const API_BASE = "https://massive-existed-departmental-scholarships.trycloudflare.com";
+let authUser = null;
+let authReady = false;
 
-  const SHIRAZ_CENTER = [52.4741963, 29.6703477]; // [longitude, latitude]
-  const DEFAULT_ZOOM = 12;
-  const $ = (id) => document.getElementById(id);
+document.addEventListener('DOMContentLoaded', function() { initBaleAuth(); });
 
-  const tg = window.Bale && window.Bale.WebApp ? window.Bale.WebApp : null;
-  let map = null;
-  let marker = null;
-  let selected = null;
-  let currentAddress = "";
-  let authenticated = false;
-  let initData = "";
-  let authUser = null;
+async function initBaleAuth() {
+    const overlay = document.getElementById('authOverlay');
+    const msgEl = document.getElementById('authMessage');
+    const spinner = document.getElementById('authSpinner');
+    const regForm = document.getElementById('registerForm');
 
-  function setStatus(message, kind = "") {
-    $("statusText").textContent = message;
-    $("statusDot").className = "dot" + (kind ? " " + kind : "");
-  }
-
-  function notice(id, message, type = "") {
-    const el = $(id);
-    el.textContent = message;
-    el.className = "notice" + (type ? " " + type : "");
-    el.classList.remove("hidden");
-  }
-
-  function hideNotice(id) {
-    $(id).classList.add("hidden");
-  }
-
-  function showMapUI() {
-    $("mapSection").classList.remove("hidden");
-    $("mapCard").classList.remove("hidden");
-    $("confirmCard").classList.remove("hidden");
-    if (!map) initMap();
-    else setTimeout(() => map.resize(), 100);
-  }
-
-  function initMap() {
-    if (!window.maplibregl) {
-      notice("identityNotice", "بارگذاری کتابخانه نقشه انجام نشد. اتصال اینترنت و مسدود نبودن unpkg را بررسی کنید.", "error");
-      return;
-    }
-    map = new maplibregl.Map({
-      container: "map",
-      style: {
-        version: 8,
-        sources: {
-          osm: {
-            type: "raster",
-            tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-            tileSize: 256,
-            attribution: "© OpenStreetMap contributors"
-          }
-        },
-        layers: [{ id: "osm-layer", type: "raster", source: "osm" }]
-      },
-      center: SHIRAZ_CENTER,
-      zoom: DEFAULT_ZOOM,
-      pitch: 0,
-      bearing: 0,
-      maxZoom: 19,
-      minZoom: 3,
-      attributionControl: true,
-      touchZoomRotate: true
-    });
-
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), "top-left");
-    marker = new maplibregl.Marker({ color: "#dc2626", draggable: true })
-      .setLngLat(SHIRAZ_CENTER)
-      .addTo(map);
-
-    map.on("click", (event) => setSelected(event.lngLat.lng, event.lngLat.lat));
-    marker.on("dragend", () => {
-      const p = marker.getLngLat();
-      setSelected(p.lng, p.lat);
-    });
-    map.on("load", () => map.resize());
-    setSelected(SHIRAZ_CENTER[0], SHIRAZ_CENTER[1]);
-  }
-
-  async function reverseGeocode(lat, lng) {
-    const url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" +
-      encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng) + "&accept-language=fa";
-    try {
-      const response = await fetch(url, { headers: { "Accept": "application/json" } });
-      if (!response.ok) throw new Error("خطا در دریافت نشانی");
-      const data = await response.json();
-      return data.display_name || "نشانی متنی برای این نقطه پیدا نشد؛ لطفاً نشانی را دستی وارد کنید.";
-    } catch (error) {
-      return "دریافت خودکار نشانی ممکن نشد؛ لطفاً نشانی را در کادر زیر دستی وارد کنید.";
-    }
-  }
-
-  async function setSelected(lng, lat) {
-    selected = { lat: Number(lat), lng: Number(lng) };
-    if (marker) marker.setLngLat([selected.lng, selected.lat]);
-    $("latValue").textContent = selected.lat.toFixed(6);
-    $("lngValue").textContent = selected.lng.toFixed(6);
-    $("addressText").textContent = "در حال دریافت نشانی...";
-    $("saveBtn").disabled = true;
-    currentAddress = await reverseGeocode(selected.lat, selected.lng);
-    $("addressText").textContent = currentAddress;
-    if (!$("addressEdit").value.trim()) $("addressEdit").value = currentAddress;
-    $("saveBtn").disabled = false;
-  }
-
-  async function searchPlace() {
-    const query = $("searchInput").value.trim();
-    if (!query) {
-      $("searchNotice").textContent = "لطفاً عبارت موردنظر را وارد کنید.";
-      return;
-    }
-    $("searchBtn").disabled = true;
-    $("searchNotice").textContent = "در حال جست‌وجو...";
-    try {
-      const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=fa&q=" + encodeURIComponent(query);
-      const response = await fetch(url, { headers: { "Accept": "application/json" } });
-      if (!response.ok) throw new Error("search failed");
-      const results = await response.json();
-      if (!results.length) {
-        $("searchNotice").textContent = "مکانی با این عبارت پیدا نشد. عبارت دیگری امتحان کنید.";
+    if (!window.Bale || !window.Bale.WebApp) {
+        msgEl.textContent = 'این صفحه باید از داخل مینی‌اپ بله باز شود.';
+        spinner.style.display = 'none';
         return;
-      }
-      const place = results[0];
-      const lat = Number(place.lat), lng = Number(place.lon);
-      map.flyTo({ center: [lng, lat], zoom: 16 });
-      setSelected(lng, lat);
-      $("searchNotice").textContent = results.length > 1
-        ? "چند نتیجه پیدا شد؛ نزدیک‌ترین نتیجه نمایش داده شد. در صورت نیاز نقطه را روی نقشه اصلاح کنید."
-        : "مکان پیدا شد؛ در صورت نیاز نشانگر را دقیق‌تر جابه‌جا کنید.";
-    } catch (error) {
-      $("searchNotice").textContent = "جست‌وجو انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.";
-    } finally {
-      $("searchBtn").disabled = false;
-    }
-  }
-
-  function getApiUrl(path) {
-    return API_BASE.replace(/\/+$/, "") + path;
-  }
-
-  async function authenticate() {
-    if (!tg) {
-      setStatus("این صفحه خارج از محیط مینی‌اپ بله باز شده است.", "bad");
-      notice("identityNotice",
-        "برای شناسایی خودکار، صفحه باید از طریق دکمه مینی‌اپ در ربات بله باز شود. پیش‌نمایش مستقیم GitHub Pages برای احراز هویت کافی نیست.",
-        "error");
-      return;
     }
 
-    tg.ready();
-    tg.expand();
-    initData = tg.initData || "";
-
+    const initData = window.Bale.WebApp.initData;
     if (!initData) {
-      setStatus("اطلاعات احراز هویت بله دریافت نشد.", "bad");
-      notice("identityNotice", "لطفاً مینی‌اپ را از داخل ربات بله باز کنید؛ باز کردن مستقیم لینک کافی نیست.", "error");
-      return;
-    }
-
-    if (API_BASE.includes("YOUR-CLOUDFLARE-TUNNEL-ADDRESS")) {
-      setStatus("آدرس سرور هنوز تنظیم نشده است.", "bad");
-      notice("identityNotice",
-        "صفحه آماده است، اما هنوز باید آدرس HTTPS سرور ویندوز (Cloudflare Tunnel) در ابتدای کد جایگزین مقدار نمونه شود.",
-        "error");
-      return;
+        msgEl.textContent = 'داده‌های هویت دریافت نشد. لطفاً مینی‌اپ را از داخل بله باز کنید.';
+        spinner.style.display = 'none';
+        return;
     }
 
     try {
-      const response = await fetch(getApiUrl("/api/bale/auth"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.authenticated === false || data.success === false) {
-        throw new Error(data.detail || data.message || "احراز هویت انجام نشد.");
-      }
+        const res = await fetch(API_BASE + '/api/bale/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData })
+        });
+        if (!res.ok) throw new Error('Server error');
+        const data = await res.json();
 
-      authenticated = true;
-      authUser = data.staff || data.user || data;
-      setStatus("هویت شما با موفقیت شناسایی شد.", "ok");
-      const displayName = authUser.name || authUser.full_name || "";
-      notice("identityNotice", displayName ? "خوش آمدید " + displayName + "؛ می‌توانید نشانی خود را ثبت کنید." : "هویت شما تأیید شد؛ می‌توانید نشانی خود را ثبت کنید.", "success");
-      showMapUI();
-    } catch (error) {
-      authenticated = false;
-      setStatus("شناسایی هویت انجام نشد.", "bad");
-      notice("identityNotice",
-        (error.message || "ارتباط با سرور برقرار نشد.") + " اگر شماره بله شما هنوز در سامانه ثبت نشده، ابتدا از طریق ربات بله احراز هویت تلفنی را انجام دهید.",
-        "error");
+        if (data.authenticated) {
+            authUser = data.user;
+            authReady = true;
+            overlay.style.display = 'none';
+            document.getElementById('status').innerText = 'خوش آمدید ' + (data.user.name || '') + '. موقعیت موردنظر خود را انتخاب کنید.';
+        } else {
+            spinner.style.display = 'none';
+            msgEl.textContent = 'هویت شما شناسایی نشد.';
+            regForm.style.display = 'block';
+            window._pendingInitData = initData;
+        }
+    } catch (err) {
+        msgEl.textContent = 'خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.';
+        spinner.style.display = 'none';
     }
-  }
+}
 
-  async function saveLocation() {
-    if (!authenticated || !initData || !selected) {
-      notice("saveNotice", "ابتدا باید هویت شما تأیید شود و یک نقطه روی نقشه انتخاب کنید.", "error");
-      return;
-    }
-    const address = $("addressEdit").value.trim() || currentAddress;
-    if (!address) {
-      notice("saveNotice", "لطفاً نشانی را وارد کنید.", "error");
-      return;
-    }
+async function submitRegistration() {
+    const name = document.getElementById('regName').value.trim();
+    const phone = document.getElementById('regPhone').value.trim();
+    if (!name || !phone) { alert('لطفاً نام و شماره تماس را وارد کنید.'); return; }
 
-    $("saveBtn").disabled = true;
-    $("saveBtn").innerHTML = '<span class="spinner"></span>در حال ثبت...';
-    hideNotice("saveNotice");
+    const initData = window._pendingInitData;
+    if (!initData) { alert('خطا: داده‌های هویت موجود نیست.'); return; }
+
     try {
-      const response = await fetch(getApiUrl("/api/bale/location"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          initData,
-          latitude: selected.lat,
-          longitude: selected.lng,
-          lat: selected.lat,
-          lng: selected.lng,
-          address
-        })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || data.success === false) {
-        throw new Error(data.detail || data.message || "ثبت نشانی انجام نشد.");
-      }
-      notice("saveNotice", data.message || "نشانی شما با موفقیت ثبت شد.", "success");
+        const res = await fetch(API_BASE + '/api/bale/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData, name, phone })
+        });
+        const data = await res.json();
+        if (data.success) {
+            authUser = data.user;
+            authReady = true;
+            document.getElementById('authOverlay').style.display = 'none';
+            document.getElementById('status').innerText = 'ثبت‌نام انجام شد. موقعیت موردنظر خود را انتخاب کنید.';
+        } else {
+            alert(data.error || 'ثبت‌نام انجام نشد.');
+        }
+    } catch (err) { alert('خطا در ارتباط با سرور.'); }
+}
+
+const initialLocation = { lat: 29.6703477, lng: 52.4741963 };
+
+const map = new maplibregl.Map({
+    container: 'map',
+    style: {
+        version: 8,
+        sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.de/{z}/{x}/{y}.png'], tileSize: 256, attribution: '&copy; OpenStreetMap contributors' } },
+        layers: [{ id: 'osm-layer', type: 'raster', source: 'osm' }]
+    },
+    center: [initialLocation.lng, initialLocation.lat],
+    zoom: 14, bearing: 0, pitch: 0
+});
+
+map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true, visualizePitch: false }), 'top-left');
+map.touchZoomRotate.enable();
+map.touchZoomRotate.enableRotation();
+
+let marker = null;
+let selectedAddress = '';
+let selectedCoordinates = null;
+let selectionVersion = 0;
+
+async function selectLocation(lat, lng, fallbackAddress = '') {
+    const currentVersion = ++selectionVersion;
+    selectedCoordinates = { lat, lng };
+    selectedAddress = '';
+    document.getElementById('latitude').value = lat.toFixed(7);
+    document.getElementById('longitude').value = lng.toFixed(7);
+    document.getElementById('confirmation').style.display = 'block';
+    document.getElementById('selectedAddress').innerText = 'در حال دریافت آدرس موقعیت انتخاب‌شده...';
+    document.getElementById('yesButton').disabled = true;
+    document.getElementById('status').innerText = 'لطفاً منتظر دریافت آدرس باشید...';
+
+    if (marker) { marker.setLngLat([lng, lat]); }
+    else {
+        marker = new maplibregl.Marker({ color: '#e53935', draggable: true }).setLngLat([lng, lat]).addTo(map);
+        marker.on('dragend', function() { const p = marker.getLngLat(); selectLocation(p.lat, p.lng); });
+    }
+
+    try {
+        const url = 'https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ lat, lon: lng, format: 'jsonv2', addressdetails: '1' });
+        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!response.ok) throw new Error('خطا');
+        const data = await response.json();
+        if (data.error) throw new Error(data.error);
+        selectedAddress = data.display_name;
     } catch (error) {
-      notice("saveNotice", error.message || "خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.", "error");
+        selectedAddress = fallbackAddress;
+        if (!selectedAddress) {
+            if (currentVersion !== selectionVersion) return;
+            document.getElementById('selectedAddress').innerText = 'دریافت آدرس امکان‌پذیر نبود. لطفاً اتصال اینترنت خود را بررسی کنید.';
+            document.getElementById('status').innerText = 'خطا در دریافت آدرس موقعیت.';
+            return;
+        }
+    }
+
+    if (currentVersion !== selectionVersion) return;
+    document.getElementById('selectedAddress').innerText = selectedAddress;
+    document.getElementById('yesButton').disabled = false;
+    document.getElementById('status').innerText = 'لطفاً صحت آدرس را بررسی و تأیید کنید.';
+}
+
+map.on('click', function(e) { selectLocation(e.lngLat.lat, e.lngLat.lng); });
+
+async function searchLocation() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query) { alert('لطفاً نام شهر یا آدرس موردنظر را وارد کنید.'); return; }
+
+    const searchButton = document.getElementById('searchButton');
+    const results = document.getElementById('searchResults');
+    searchButton.disabled = true; searchButton.innerText = 'در حال جستجو...';
+    results.style.display = 'none';
+
+    try {
+        const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: query, format: 'jsonv2', limit: '5', addressdetails: '1' });
+        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!response.ok) throw new Error('خطا');
+        const locations = await response.json();
+        if (!locations.length) { document.getElementById('status').innerText = 'موقعیت موردنظر پیدا نشد.'; return; }
+
+        results.innerHTML = '';
+        locations.forEach(function(location) {
+            const button = document.createElement('button');
+            button.className = 'search-result';
+            button.textContent = location.display_name;
+            button.onclick = function() {
+                const lat = parseFloat(location.lat), lng = parseFloat(location.lon);
+                map.flyTo({ center: [lng, lat], zoom: 16, essential: true });
+                results.style.display = 'none';
+                selectLocation(lat, lng, location.display_name);
+            };
+            results.appendChild(button);
+        });
+        results.style.display = 'block';
+        document.getElementById('status').innerText = 'لطفاً موقعیت صحیح را از نتایج جستجو انتخاب کنید.';
+    } catch (error) {
+        document.getElementById('status').innerText = 'جستجو انجام نشد.';
     } finally {
-      $("saveBtn").disabled = false;
-      $("saveBtn").textContent = "تأیید و ثبت نشانی";
+        searchButton.disabled = false; searchButton.innerText = 'جستجو';
     }
-  }
+}
 
-  $("searchBtn").addEventListener("click", searchPlace);
-  $("searchInput").addEventListener("keydown", (e) => { if (e.key === "Enter") searchPlace(); });
-  $("myLocationBtn").addEventListener("click", () => {
-    if (!navigator.geolocation) {
-      $("searchNotice").textContent = "مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.";
-      return;
+document.getElementById('searchInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') searchLocation(); });
+
+async function confirmAndSubmit() {
+    if (!authReady || !authUser) { alert('لطفاً ابتدا فرآیند شناسایی هویت را تکمیل کنید.'); return; }
+    if (!selectedAddress || !selectedCoordinates) { alert('ابتدا منتظر دریافت آدرس باشید.'); return; }
+
+    const yesButton = document.getElementById('yesButton');
+    yesButton.disabled = true;
+
+    try {
+        const res = await fetch(API_BASE + '/api/bale/location', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                initData: window.Bale.WebApp.initData,
+                lat: selectedCoordinates.lat,
+                lng: selectedCoordinates.lng,
+                address: selectedAddress
+            })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'ثبت انجام نشد');
+        document.getElementById('status').innerText = 'موقعیت با موفقیت ثبت شد. آدرس: ' + selectedAddress;
+        document.getElementById('confirmation').style.display = 'none';
+        try { await copyText(selectedAddress); } catch (_) {}
+    } catch (err) {
+        yesButton.disabled = false;
+        document.getElementById('status').innerText = 'خطا در ثبت: ' + err.message;
     }
-    $("searchNotice").textContent = "در حال دریافت موقعیت فعلی...";
-    navigator.geolocation.getCurrentPosition((position) => {
-      const lat = position.coords.latitude, lng = position.coords.longitude;
-      map.flyTo({ center: [lng, lat], zoom: 17 });
-      setSelected(lng, lat);
-      $("searchNotice").textContent = "موقعیت فعلی روی نقشه مشخص شد.";
-    }, () => {
-      $("searchNotice").textContent = "دسترسی به موقعیت فعلی ممکن نشد. مجوز مکان‌یابی مرورگر را بررسی کنید.";
-    }, { enableHighAccuracy: true, timeout: 12000 });
-  });
-  $("resetMapBtn").addEventListener("click", () => {
-    map.flyTo({ center: SHIRAZ_CENTER, zoom: DEFAULT_ZOOM, bearing: 0, pitch: 0 });
-    setSelected(SHIRAZ_CENTER[0], SHIRAZ_CENTER[1]);
-  });
-  $("chooseAgainBtn").addEventListener("click", () => {
-    map.flyTo({ center: selected ? [selected.lng, selected.lat] : SHIRAZ_CENTER, zoom: 16 });
-    $("saveNotice").classList.add("hidden");
-  });
-  $("saveBtn").addEventListener("click", saveLocation);
+}
 
-  authenticate();
-})();
+function rejectLocation() {
+    selectionVersion++; selectedAddress = ''; selectedCoordinates = null;
+    document.getElementById('latitude').value = ''; document.getElementById('longitude').value = '';
+    document.getElementById('confirmation').style.display = 'none';
+    if (marker) { marker.remove(); marker = null; }
+    document.getElementById('status').innerText = 'لطفاً موقعیت صحیح را مجدداً انتخاب کنید.';
+}
+
+async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return; }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const copied = document.execCommand('copy'); ta.remove();
+    if (!copied) throw new Error('کپی انجام نشد');
+}
+
+function findMyLocation() {
+    if (!navigator.geolocation) { alert('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.'); return; }
+    document.getElementById('status').innerText = 'در حال شناسایی موقعیت فعلی شما...';
+    navigator.geolocation.getCurrentPosition(
+        function(position) {
+            const lat = position.coords.latitude, lng = position.coords.longitude;
+            map.flyTo({ center: [lng, lat], zoom: 17 });
+            selectLocation(lat, lng);
+        },
+        function() {
+            document.getElementById('status').innerText = 'دسترسی به موقعیت فعلی امکان‌پذیر نیست.';
+            alert('لطفاً دسترسی موقعیت مکانی را در مرورگر فعال کنید.');
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+}
+
+function resetMap() {
+    selectionVersion++; selectedAddress = ''; selectedCoordinates = null;
+    map.flyTo({ center: [initialLocation.lng, initialLocation.lat], zoom: 14, bearing: 0, pitch: 0, essential: true });
+    if (marker) { marker.remove(); marker = null; }
+    document.getElementById('latitude').value = ''; document.getElementById('longitude').value = '';
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').style.display = 'none';
+    document.getElementById('confirmation').style.display = 'none';
+    document.getElementById('status').innerText = 'نقشه به موقعیت اولیه بازگشت.';
+}
+
+map.on('load', function() { if (authReady) document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.'; });
+map.on('error', function(e) { console.error('خطای نقشه:', e.error); });
 </script>
 </body>
 </html>
