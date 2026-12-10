@@ -49,16 +49,6 @@
         .no-button { background: #d32f2f; flex: 1; }
         .maplibregl-ctrl-group { border-radius: 8px !important; }
 
-        #authOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
-        #authOverlay .auth-card { background: white; border-radius: 14px; padding: 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
-        #authOverlay h3 { margin: 0 0 12px; color: #1565c0; }
-        #authOverlay p { font-size: 14px; line-height: 1.8; color: #444; }
-        #authOverlay .spinner { width: 36px; height: 36px; border: 4px solid #e0e0e0; border-top-color: #1565c0; border-radius: 50%; margin: 16px auto; animation: spin 0.9s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        #registerForm { display: none; text-align: right; margin-top: 16px; }
-        #registerForm input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; font-size: 14px; }
-        #registerForm button { width: 100%; background: #00897b; }
-
         @media(max-width: 600px) {
             .container { padding: 8px; }
             header h2 { font-size: 19px; }
@@ -72,20 +62,6 @@
     </style>
 </head>
 <body>
-
-<div id="authOverlay">
-    <div class="auth-card">
-        <h3>در حال شناسایی هویت...</h3>
-        <p id="authMessage">لطفاً منتظر بمانید.</p>
-        <div class="spinner" id="authSpinner"></div>
-        <div id="registerForm">
-            <p>هویت شما در سامانه ثبت نشده است. لطفاً اطلاعات خود را وارد کنید:</p>
-            <input type="text" id="regName" placeholder="نام و نام خانوادگی" />
-            <input type="text" id="regPhone" placeholder="شماره تماس (مثال: 09121234567)" />
-            <button onclick="submitRegistration()">ثبت و ادامه</button>
-        </div>
-    </div>
-</div>
 
 <header>
     <h2>سامانه انتخاب موقعیت مکانی</h2>
@@ -133,84 +109,16 @@
 </div>
 
 <script>
-// ★★★ Replace with your actual tunnel address ★★★
-const API_BASE = 'https://ntsc-trustees-pulse-project.trycloudflare.com';
-
-let authUser = null;
-let authReady = false;
-
-document.addEventListener('DOMContentLoaded', function() { initBaleAuth(); });
-
-async function initBaleAuth() {
-    const overlay = document.getElementById('authOverlay');
-    const msgEl = document.getElementById('authMessage');
-    const spinner = document.getElementById('authSpinner');
-    const regForm = document.getElementById('registerForm');
-
-    if (!window.Bale || !window.Bale.WebApp) {
-        msgEl.textContent = 'این صفحه باید از داخل مینی‌اپ بله باز شود.';
-        spinner.style.display = 'none';
-        return;
+// در این نسخه هیچ احراز هویت یا ارتباطی با API خارجی انجام نمی‌شود.
+// اطلاعات انتخاب‌شده مستقیماً از طریق WebApp بله به خود ربات فرستاده می‌شود.
+document.addEventListener('DOMContentLoaded', function() {
+    const baleApp = window.Bale && window.Bale.WebApp;
+    if (baleApp && typeof baleApp.ready === 'function') {
+        baleApp.ready();
     }
-
-    const initData = window.Bale.WebApp.initData;
-    if (!initData) {
-        msgEl.textContent = 'داده‌های هویت دریافت نشد. لطفاً مینی‌اپ را از داخل بله باز کنید.';
-        spinner.style.display = 'none';
-        return;
-    }
-
-    try {
-        const res = await fetch(API_BASE + '/api/bale/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ initData })
-        });
-        if (!res.ok) throw new Error('Server error');
-        const data = await res.json();
-
-        if (data.authenticated) {
-            authUser = data.user;
-            authReady = true;
-            overlay.style.display = 'none';
-            document.getElementById('status').innerText = 'خوش آمدید ' + (data.user.name || '') + '. موقعیت موردنظر خود را انتخاب کنید.';
-        } else {
-            spinner.style.display = 'none';
-            msgEl.textContent = 'هویت شما شناسایی نشد.';
-            regForm.style.display = 'block';
-            window._pendingInitData = initData;
-        }
-    } catch (err) {
-        msgEl.textContent = 'خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.';
-        spinner.style.display = 'none';
-    }
-}
-
-async function submitRegistration() {
-    const name = document.getElementById('regName').value.trim();
-    const phone = document.getElementById('regPhone').value.trim();
-    if (!name || !phone) { alert('لطفاً نام و شماره تماس را وارد کنید.'); return; }
-
-    const initData = window._pendingInitData;
-    if (!initData) { alert('خطا: داده‌های هویت موجود نیست.'); return; }
-
-    try {
-        const res = await fetch(API_BASE + '/api/bale/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ initData, name, phone })
-        });
-        const data = await res.json();
-        if (data.success) {
-            authUser = data.user;
-            authReady = true;
-            document.getElementById('authOverlay').style.display = 'none';
-            document.getElementById('status').innerText = 'ثبت‌نام انجام شد. موقعیت موردنظر خود را انتخاب کنید.';
-        } else {
-            alert(data.error || 'ثبت‌نام انجام نشد.');
-        }
-    } catch (err) { alert('خطا در ارتباط با سرور.'); }
-}
+    document.getElementById('status').innerText =
+        'موقعیت موردنظر را روی نقشه انتخاب کنید و پس از بررسی آدرس، آن را تأیید و برای ربات ارسال کنید.';
+});
 
 const initialLocation = { lat: 29.6703477, lng: 52.4741963 };
 
@@ -222,8 +130,7 @@ const map = new maplibregl.Map({
         layers: [{ id: 'osm-layer', type: 'raster', source: 'osm' }]
     },
     center: [initialLocation.lng, initialLocation.lat],
-    zoom: 14, bearing: 0, pitch: 0,
-    preserveDrawingBuffer: true
+    zoom: 14, bearing: 0, pitch: 0
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true, visualizePitch: false }), 'top-left');
@@ -317,92 +224,60 @@ async function searchLocation() {
 
 document.getElementById('searchInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') searchLocation(); });
 
-async function confirmAndSubmit() {
-    if (!authReady || !authUser) { alert('لطفاً ابتدا فرآیند شناسایی هویت را تکمیل کنید.'); return; }
-    if (!selectedAddress || !selectedCoordinates) { alert('ابتدا منتظر دریافت آدرس باشید.'); return; }
+function confirmAndSubmit() {
+    if (!selectedAddress || !selectedCoordinates) {
+        alert('ابتدا موقعیت را انتخاب کنید و منتظر دریافت آدرس بمانید.');
+        return;
+    }
 
     const yesButton = document.getElementById('yesButton');
     yesButton.disabled = true;
 
-    try {
-        let mapImage = null;
+    const payload = {
+        type: 'personnel_address',
+        lat: Number(selectedCoordinates.lat.toFixed(7)),
+        lng: Number(selectedCoordinates.lng.toFixed(7)),
+        address: selectedAddress,
+        map_url: 'https://www.openstreetmap.org/?mlat=' +
+            encodeURIComponent(selectedCoordinates.lat) + '&mlon=' +
+            encodeURIComponent(selectedCoordinates.lng) +
+            '#map=17/' + encodeURIComponent(selectedCoordinates.lat) +
+            '/' + encodeURIComponent(selectedCoordinates.lng)
+    };
+
+    const baleApp = window.Bale && window.Bale.WebApp;
+
+    // ارسال مستقیم داده به ربات؛ بدون API، تونل یا بررسی هویت در صفحه.
+    if (baleApp && typeof baleApp.sendData === 'function') {
         try {
-            // از خود نقشه‌ای که کارمند دیده، همراه با نشانگر محل انتخاب‌شده عکس می‌گیریم.
-            await new Promise(function(resolve) {
-                let finished = false;
-                const done = function() { if (!finished) { finished = true; resolve(); } };
-                map.once('idle', done);
-                setTimeout(done, 900);
-            });
-            const sourceCanvas = map.getCanvas();
-            const exportCanvas = document.createElement('canvas');
-            exportCanvas.width = sourceCanvas.width;
-            exportCanvas.height = sourceCanvas.height;
-            const exportContext = exportCanvas.getContext('2d');
-            exportContext.drawImage(sourceCanvas, 0, 0);
-
-            // نشانگر MapLibre یک عنصر HTML است و داخل canvas اصلی نیست؛ آن را روی عکس نقشه می‌کشیم.
-            if (marker && marker.getElement()) {
-                const mapRect = sourceCanvas.getBoundingClientRect();
-                const markerRect = marker.getElement().getBoundingClientRect();
-                const scaleX = sourceCanvas.width / mapRect.width;
-                const scaleY = sourceCanvas.height / mapRect.height;
-                const pinX = (markerRect.left + markerRect.width / 2 - mapRect.left) * scaleX;
-                const pinY = (markerRect.bottom - mapRect.top) * scaleY;
-                exportContext.fillStyle = '#e53935';
-                exportContext.beginPath();
-                exportContext.arc(pinX, pinY - 13 * scaleY, 10 * scaleX, 0, Math.PI * 2);
-                exportContext.fill();
-                exportContext.beginPath();
-                exportContext.moveTo(pinX - 7 * scaleX, pinY - 8 * scaleY);
-                exportContext.lineTo(pinX + 7 * scaleX, pinY - 8 * scaleY);
-                exportContext.lineTo(pinX, pinY);
-                exportContext.closePath();
-                exportContext.fill();
-                exportContext.fillStyle = '#ffffff';
-                exportContext.beginPath();
-                exportContext.arc(pinX, pinY - 13 * scaleY, 3.5 * scaleX, 0, Math.PI * 2);
-                exportContext.fill();
-            }
-            mapImage = exportCanvas.toDataURL('image/png');
-        } catch (imageError) {
-            console.warn('گرفتن تصویر نقشه ممکن نشد:', imageError);
-        }
-
-        const res = await fetch(API_BASE + '/api/bale/location', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                initData: window.Bale.WebApp.initData,
-                lat: selectedCoordinates.lat,
-                lng: selectedCoordinates.lng,
-                address: selectedAddress,
-                image_data: mapImage
-            })
-        });
-        const data = await res.json();
-        if (!data.success) throw new Error(data.error || 'ثبت انجام نشد');
-        document.getElementById('confirmation').style.display = 'none';
-        try { await copyText(selectedAddress); } catch (_) {}
-
-        if (data.notification_sent) {
-            const sentText = data.photo_sent ? 'تصویر نقشه و آدرس' : 'آدرس نوشتاری و لینک نقشه';
-            document.getElementById('status').innerText = 'نشانی ثبت شد. ' + sentText + ' در گفتگوی ربات برای شما ارسال شد. در حال بستن پنجره...';
-            setTimeout(function() {
-                try {
-                    if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
-                        window.Bale.WebApp.close();
-                    }
-                } catch (closeError) { console.warn('Mini App close failed:', closeError); }
-            }, 700);
-        } else {
-            document.getElementById('status').innerText = 'نشانی ذخیره شد، اما ارسال پیام تأیید به ربات انجام نشد. لطفاً پنجره را نبندید و دوباره تلاش کنید.';
+            baleApp.sendData(JSON.stringify(payload));
+            document.getElementById('status').innerText =
+                'اطلاعات موقعیت برای ربات ارسال شد. لطفاً به گفت‌وگوی ربات بازگردید.';
+            document.getElementById('confirmation').style.display = 'none';
+            return;
+        } catch (err) {
             yesButton.disabled = false;
+            document.getElementById('status').innerText =
+                'ارسال مستقیم به ربات انجام نشد: ' + (err.message || 'خطای نامشخص');
+            return;
         }
-    } catch (err) {
-        yesButton.disabled = false;
-        document.getElementById('status').innerText = 'خطا در ثبت: ' + err.message;
     }
+
+    // اگر صفحه بیرون از مینی‌اپ بله باز شده باشد، امکان sendData وجود ندارد.
+    const textToCopy = 'آدرس: ' + selectedAddress +
+        '\\nعرض جغرافیایی: ' + payload.lat +
+        '\\nطول جغرافیایی: ' + payload.lng +
+        '\\nنقشه: ' + payload.map_url;
+
+    copyText(textToCopy).then(function() {
+        document.getElementById('status').innerText =
+            'این صفحه خارج از مینی‌اپ بله باز شده است؛ اطلاعات در کلیپ‌بورد کپی شد. برای ارسال خودکار، صفحه را از دکمه ربات در بله باز کنید.';
+        yesButton.disabled = false;
+    }).catch(function() {
+        document.getElementById('status').innerText =
+            'این صفحه خارج از مینی‌اپ بله باز شده است. لطفاً آن را از دکمه ربات در بله باز کنید.';
+        yesButton.disabled = false;
+    });
 }
 
 function rejectLocation() {
@@ -450,7 +325,7 @@ function resetMap() {
     document.getElementById('status').innerText = 'نقشه به موقعیت اولیه بازگشت.';
 }
 
-map.on('load', function() { if (authReady) document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.'; });
+map.on('load', function() { document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.'; });
 map.on('error', function(e) { console.error('خطای نقشه:', e.error); });
 </script>
 </body>
