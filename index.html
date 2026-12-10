@@ -222,7 +222,8 @@ const map = new maplibregl.Map({
         layers: [{ id: 'osm-layer', type: 'raster', source: 'osm' }]
     },
     center: [initialLocation.lng, initialLocation.lat],
-    zoom: 14, bearing: 0, pitch: 0
+    zoom: 14, bearing: 0, pitch: 0,
+    preserveDrawingBuffer: true
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true, visualizePitch: false }), 'top-left');
@@ -324,6 +325,50 @@ async function confirmAndSubmit() {
     yesButton.disabled = true;
 
     try {
+        let mapImage = null;
+        try {
+            // از خود نقشه‌ای که کارمند دیده، همراه با نشانگر محل انتخاب‌شده عکس می‌گیریم.
+            await new Promise(function(resolve) {
+                let finished = false;
+                const done = function() { if (!finished) { finished = true; resolve(); } };
+                map.once('idle', done);
+                setTimeout(done, 900);
+            });
+            const sourceCanvas = map.getCanvas();
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = sourceCanvas.width;
+            exportCanvas.height = sourceCanvas.height;
+            const exportContext = exportCanvas.getContext('2d');
+            exportContext.drawImage(sourceCanvas, 0, 0);
+
+            // نشانگر MapLibre یک عنصر HTML است و داخل canvas اصلی نیست؛ آن را روی عکس نقشه می‌کشیم.
+            if (marker && marker.getElement()) {
+                const mapRect = sourceCanvas.getBoundingClientRect();
+                const markerRect = marker.getElement().getBoundingClientRect();
+                const scaleX = sourceCanvas.width / mapRect.width;
+                const scaleY = sourceCanvas.height / mapRect.height;
+                const pinX = (markerRect.left + markerRect.width / 2 - mapRect.left) * scaleX;
+                const pinY = (markerRect.bottom - mapRect.top) * scaleY;
+                exportContext.fillStyle = '#e53935';
+                exportContext.beginPath();
+                exportContext.arc(pinX, pinY - 13 * scaleY, 10 * scaleX, 0, Math.PI * 2);
+                exportContext.fill();
+                exportContext.beginPath();
+                exportContext.moveTo(pinX - 7 * scaleX, pinY - 8 * scaleY);
+                exportContext.lineTo(pinX + 7 * scaleX, pinY - 8 * scaleY);
+                exportContext.lineTo(pinX, pinY);
+                exportContext.closePath();
+                exportContext.fill();
+                exportContext.fillStyle = '#ffffff';
+                exportContext.beginPath();
+                exportContext.arc(pinX, pinY - 13 * scaleY, 3.5 * scaleX, 0, Math.PI * 2);
+                exportContext.fill();
+            }
+            mapImage = exportCanvas.toDataURL('image/png');
+        } catch (imageError) {
+            console.warn('گرفتن تصویر نقشه ممکن نشد:', imageError);
+        }
+
         const res = await fetch(API_BASE + '/api/bale/location', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -331,14 +376,29 @@ async function confirmAndSubmit() {
                 initData: window.Bale.WebApp.initData,
                 lat: selectedCoordinates.lat,
                 lng: selectedCoordinates.lng,
-                address: selectedAddress
+                address: selectedAddress,
+                image_data: mapImage
             })
         });
         const data = await res.json();
         if (!data.success) throw new Error(data.error || 'ثبت انجام نشد');
-        document.getElementById('status').innerText = 'موقعیت با موفقیت ثبت شد. آدرس: ' + selectedAddress;
         document.getElementById('confirmation').style.display = 'none';
         try { await copyText(selectedAddress); } catch (_) {}
+
+        if (data.notification_sent) {
+            const sentText = data.photo_sent ? 'تصویر نقشه و آدرس' : 'آدرس نوشتاری و لینک نقشه';
+            document.getElementById('status').innerText = 'نشانی ثبت شد. ' + sentText + ' در گفتگوی ربات برای شما ارسال شد. در حال بستن پنجره...';
+            setTimeout(function() {
+                try {
+                    if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
+                        window.Bale.WebApp.close();
+                    }
+                } catch (closeError) { console.warn('Mini App close failed:', closeError); }
+            }, 700);
+        } else {
+            document.getElementById('status').innerText = 'نشانی ذخیره شد، اما ارسال پیام تأیید به ربات انجام نشد. لطفاً پنجره را نبندید و دوباره تلاش کنید.';
+            yesButton.disabled = false;
+        }
     } catch (err) {
         yesButton.disabled = false;
         document.getElementById('status').innerText = 'خطا در ثبت: ' + err.message;
