@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Location Selection</title>
+    <title>سامانه انتخاب موقعیت مکانی</title>
 
-    <!-- Bale Mini App SDK — must be first -->
     <script src="https://tapi.bale.ai/miniapp.js"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -48,13 +47,9 @@
         .yes-button { background: #00897b; flex: 1; }
         .no-button { background: #d32f2f; flex: 1; }
         .maplibregl-ctrl-group { border-radius: 8px !important; }
-
-        #authOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
-        #authOverlay .auth-card { background: white; border-radius: 14px; padding: 24px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
-        #authOverlay h3 { margin: 0 0 12px; color: #1565c0; }
-        #authOverlay p { font-size: 14px; line-height: 1.8; color: #444; }
-        #authOverlay .spinner { width: 36px; height: 36px; border: 4px solid #e0e0e0; border-top-color: #1565c0; border-radius: 50%; margin: 16px auto; animation: spin 0.9s linear infinite; }
-        @keyframes spin { to { transform: rotate(360deg); } }
+        .clipboard-box { display: none; background: #e8f5e9; border: 2px solid #2e7d32; border-radius: 12px; padding: 18px; margin-top: 15px; }
+        .clipboard-box h3 { margin-top: 0; color: #2e7d32; }
+        .clipboard-box textarea { width: 100%; height: 120px; font-family: monospace; font-size: 12px; direction: ltr; padding: 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
 
         @media(max-width: 600px) {
             .container { padding: 8px; }
@@ -70,120 +65,70 @@
 </head>
 <body>
 
-<div id="authOverlay">
-    <div class="auth-card">
-        <h3 id="authTitle">Authenticating...</h3>
-        <p id="authMessage">Please wait.</p>
-        <div class="spinner" id="authSpinner"></div>
-        <!-- Registration form removed because it's not supported by backend -->
-    </div>
-</div>
-
 <header>
-    <h2>Location Selection</h2>
-    <p>Select your location and confirm the address</p>
+    <h2>سامانه انتخاب موقعیت مکانی</h2>
+    <p>موقعیت موردنظر خود را انتخاب، تأیید و سپس در ربات جای‌گذاری کنید</p>
 </header>
 
 <div class="container">
     <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Enter city, street, or address...">
-        <button id="searchButton" onclick="searchLocation()">Search</button>
+        <input type="text" id="searchInput" placeholder="نام شهر، خیابان یا آدرس را وارد کنید...">
+        <button id="searchButton" onclick="searchLocation()">جستجو</button>
     </div>
     <div id="searchResults"></div>
     <div id="map"></div>
     <div class="map-hint">
-        <strong>Map Guide:</strong><br>
-        • Pan: drag with one finger.<br>
-        • Zoom/Rotate: use two fingers.<br>
-        • Select: tap on the desired point.
+        <strong>راهنمای استفاده از نقشه:</strong><br>
+        • حرکت نقشه: با یک انگشت نقشه را جابه‌جا کنید.<br>
+        • بزرگ‌نمایی و چرخش: از دو انگشت استفاده کنید.<br>
+        • انتخاب موقعیت: روی نقطه موردنظر لمس کنید.
     </div>
     <div class="coordinates">
-        <h3>Selected Coordinates</h3>
+        <h3>مختصات موقعیت انتخاب‌شده</h3>
         <div class="coordinate-row">
-            <label>Latitude:</label>
-            <input type="text" id="latitude" readonly placeholder="Not selected">
+            <label>عرض جغرافیایی:</label>
+            <input type="text" id="latitude" readonly placeholder="انتخاب نشده">
         </div>
         <div class="coordinate-row">
-            <label>Longitude:</label>
-            <input type="text" id="longitude" readonly placeholder="Not selected">
+            <label>طول جغرافیایی:</label>
+            <input type="text" id="longitude" readonly placeholder="انتخاب نشده">
         </div>
         <div class="buttons">
-            <button class="gps" onclick="findMyLocation()">My Current Location</button>
-            <button class="reset" onclick="resetMap()">Reset Map</button>
+            <button class="gps" onclick="findMyLocation()">موقعیت فعلی من</button>
+            <button class="reset" onclick="resetMap()">بازگشت به موقعیت اولیه</button>
         </div>
-        <div id="status">Tap on the map or use the search to select a location.</div>
+        <div id="status">برای انتخاب موقعیت، روی نقشه لمس کنید یا از قسمت جستجو استفاده کنید.</div>
     </div>
+
     <div class="confirmation" id="confirmation">
-        <h3>Confirm Selected Location</h3>
-        <p>Is the displayed address the correct location?</p>
-        <div id="selectedAddress">Fetching address...</div>
+        <h3>تأیید موقعیت انتخاب‌شده</h3>
+        <p>آیا آدرس نمایش‌داده‌شده مربوط به موقعیت موردنظر شماست؟</p>
+        <div id="selectedAddress">در حال دریافت آدرس...</div>
         <div class="confirm-buttons">
-            <button class="yes-button" id="yesButton" onclick="confirmAndSubmit()">Yes, Confirm & Submit</button>
-            <button class="no-button" onclick="rejectLocation()">No, Re-select</button>
+            <button class="yes-button" id="yesButton" onclick="confirmAndCopy()">بله، تأیید و کپی برای ربات</button>
+            <button class="no-button" onclick="rejectLocation()">خیر، انتخاب مجدد</button>
         </div>
+    </div>
+
+    <div class="clipboard-box" id="clipboardBox">
+        <h3>✅ داده آماده است</h3>
+        <p>این متن به‌طور خودکار در کلیپ‌بورد شما کپی شد. حالا:<br>
+        ۱. به گفتگوی ربات بله برگردید.<br>
+        ۲. در کادر پیام، <strong>جای‌گذاری (Paste)</strong> کنید.<br>
+        ۳. پیام را ارسال کنید.</p>
+        <textarea id="clipboardPreview" readonly></textarea>
+        <button onclick="copyToClipboardAgain()" style="margin-top:10px; background:#2e7d32;">📋 کپی مجدد</button>
+        <button onclick="closeMiniApp()" style="margin-top:10px; background:#1565c0;">بازگشت به ربات</button>
     </div>
 </div>
 
 <script>
-// ★★★ IMPORTANT: Set this to your actual FastAPI server URL (must be HTTPS for Bale) ★★★
-const API_BASE = 'https://ntsc-trustees-pulse-project.trycloudflare.com';
-
-let authUser = null;
-let authReady = false;
-
-document.addEventListener('DOMContentLoaded', function() { initBaleAuth(); });
-
-async function initBaleAuth() {
-    const overlay = document.getElementById('authOverlay');
-    const msgEl = document.getElementById('authMessage');
-    const spinner = document.getElementById('authSpinner');
-    const titleEl = document.getElementById('authTitle');
-
-    if (!window.Bale || !window.Bale.WebApp) {
-        titleEl.textContent = 'Error';
-        msgEl.textContent = 'This page must be opened from within the Bale Mini App.';
-        spinner.style.display = 'none';
-        return;
-    }
-
-    const initData = window.Bale.WebApp.initData;
-    if (!initData) {
-        titleEl.textContent = 'Error';
-        msgEl.textContent = 'Identity data not received. Please open the Mini App from Bale.';
-        spinner.style.display = 'none';
-        return;
-    }
-
-    try {
-        const res = await fetch(API_BASE + '/api/bale/auth', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ initData })
-        });
-        if (!res.ok) throw new Error('Server error: ' + res.status);
-        const data = await res.json();
-
-        if (data.authenticated) {
-            authUser = data.user;
-            authReady = true;
-            overlay.style.display = 'none';
-            document.getElementById('status').innerText = 'Welcome ' + (data.user.name || '') + '. Please select your location.';
-        } else {
-            // User is not linked. Instruct them to go back to the bot.
-            spinner.style.display = 'none';
-            titleEl.textContent = 'Authentication Required';
-            msgEl.innerHTML = 'Your Bale account is not linked to a personnel record.<br><br>' +
-                               'Please close this window and send <b>/start</b> to the bot to verify your phone number.';
-        }
-    } catch (err) {
-        titleEl.textContent = 'Connection Error';
-        msgEl.textContent = 'Could not connect to the server. Please try again later.';
-        spinner.style.display = 'none';
-        console.error(err);
-    }
-}
-
 const initialLocation = { lat: 29.6703477, lng: 52.4741963 };
+let selectedAddress = '';
+let selectedCoordinates = null;
+let selectionVersion = 0;
+let marker = null;
+let pendingExport = null;
 
 const map = new maplibregl.Map({
     container: 'map',
@@ -194,17 +139,12 @@ const map = new maplibregl.Map({
     },
     center: [initialLocation.lng, initialLocation.lat],
     zoom: 14, bearing: 0, pitch: 0,
-    preserveDrawingBuffer: true // Necessary for canvas export [citation:5]
+    preserveDrawingBuffer: true
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true, visualizePitch: false }), 'top-left');
 map.touchZoomRotate.enable();
 map.touchZoomRotate.enableRotation();
-
-let marker = null;
-let selectedAddress = '';
-let selectedCoordinates = null;
-let selectionVersion = 0;
 
 async function selectLocation(lat, lng, fallbackAddress = '') {
     const currentVersion = ++selectionVersion;
@@ -213,9 +153,10 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
     document.getElementById('latitude').value = lat.toFixed(7);
     document.getElementById('longitude').value = lng.toFixed(7);
     document.getElementById('confirmation').style.display = 'block';
-    document.getElementById('selectedAddress').innerText = 'Fetching address...';
+    document.getElementById('clipboardBox').style.display = 'none';
+    document.getElementById('selectedAddress').innerText = 'در حال دریافت آدرس موقعیت انتخاب‌شده...';
     document.getElementById('yesButton').disabled = true;
-    document.getElementById('status').innerText = 'Please wait while the address is retrieved...';
+    document.getElementById('status').innerText = 'لطفاً منتظر دریافت آدرس باشید...';
 
     if (marker) { marker.setLngLat([lng, lat]); }
     else {
@@ -226,7 +167,7 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
     try {
         const url = 'https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({ lat, lon: lng, format: 'jsonv2', addressdetails: '1' });
         const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-        if (!response.ok) throw new Error('HTTP error');
+        if (!response.ok) throw new Error('خطا');
         const data = await response.json();
         if (data.error) throw new Error(data.error);
         selectedAddress = data.display_name;
@@ -234,8 +175,8 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
         selectedAddress = fallbackAddress;
         if (!selectedAddress) {
             if (currentVersion !== selectionVersion) return;
-            document.getElementById('selectedAddress').innerText = 'Could not retrieve address. Please check your internet connection.';
-            document.getElementById('status').innerText = 'Error retrieving address.';
+            document.getElementById('selectedAddress').innerText = 'دریافت آدرس امکان‌پذیر نبود. لطفاً اتصال اینترنت خود را بررسی کنید.';
+            document.getElementById('status').innerText = 'خطا در دریافت آدرس موقعیت.';
             return;
         }
     }
@@ -243,26 +184,26 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
     if (currentVersion !== selectionVersion) return;
     document.getElementById('selectedAddress').innerText = selectedAddress;
     document.getElementById('yesButton').disabled = false;
-    document.getElementById('status').innerText = 'Please verify the address and confirm.';
+    document.getElementById('status').innerText = 'لطفاً صحت آدرس را بررسی و تأیید کنید.';
 }
 
 map.on('click', function(e) { selectLocation(e.lngLat.lat, e.lngLat.lng); });
 
 async function searchLocation() {
     const query = document.getElementById('searchInput').value.trim();
-    if (!query) { alert('Please enter a city or address.'); return; }
+    if (!query) { alert('لطفاً نام شهر یا آدرس موردنظر را وارد کنید.'); return; }
 
     const searchButton = document.getElementById('searchButton');
     const results = document.getElementById('searchResults');
-    searchButton.disabled = true; searchButton.innerText = 'Searching...';
+    searchButton.disabled = true; searchButton.innerText = 'در حال جستجو...';
     results.style.display = 'none';
 
     try {
         const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ q: query, format: 'jsonv2', limit: '5', addressdetails: '1' });
         const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-        if (!response.ok) throw new Error('HTTP error');
+        if (!response.ok) throw new Error('خطا');
         const locations = await response.json();
-        if (!locations.length) { document.getElementById('status').innerText = 'Location not found.'; return; }
+        if (!locations.length) { document.getElementById('status').innerText = 'موقعیت موردنظر پیدا نشد.'; return; }
 
         results.innerHTML = '';
         locations.forEach(function(location) {
@@ -278,19 +219,18 @@ async function searchLocation() {
             results.appendChild(button);
         });
         results.style.display = 'block';
-        document.getElementById('status').innerText = 'Please select the correct location from the results.';
+        document.getElementById('status').innerText = 'لطفاً موقعیت صحیح را از نتایج جستجو انتخاب کنید.';
     } catch (error) {
-        document.getElementById('status').innerText = 'Search failed.';
+        document.getElementById('status').innerText = 'جستجو انجام نشد.';
     } finally {
-        searchButton.disabled = false; searchButton.innerText = 'Search';
+        searchButton.disabled = false; searchButton.innerText = 'جستجو';
     }
 }
 
 document.getElementById('searchInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') searchLocation(); });
 
-async function confirmAndSubmit() {
-    if (!authReady || !authUser) { alert('Please complete authentication first.'); return; }
-    if (!selectedAddress || !selectedCoordinates) { alert('Please wait for the address to load.'); return; }
+async function confirmAndCopy() {
+    if (!selectedAddress || !selectedCoordinates) { alert('ابتدا منتظر دریافت آدرس باشید.'); return; }
 
     const yesButton = document.getElementById('yesButton');
     yesButton.disabled = true;
@@ -298,76 +238,97 @@ async function confirmAndSubmit() {
     try {
         let mapImage = null;
         try {
-            // Wait for the map to be fully rendered and idle
             await new Promise(function(resolve) {
                 let finished = false;
                 const done = function() { if (!finished) { finished = true; resolve(); } };
                 map.once('idle', done);
-                setTimeout(done, 1500); // Fallback timeout
+                setTimeout(done, 900);
             });
-            
-            // Force a repaint and capture on the next render event for reliability [citation:12]
-            await new Promise(function(resolve) {
-                map.once('render', function() {
-                    try {
-                        const sourceCanvas = map.getCanvas();
-                        const exportCanvas = document.createElement('canvas');
-                        exportCanvas.width = sourceCanvas.width;
-                        exportCanvas.height = sourceCanvas.height;
-                        const exportContext = exportCanvas.getContext('2d');
-                        exportContext.drawImage(sourceCanvas, 0, 0);
+            const sourceCanvas = map.getCanvas();
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = sourceCanvas.width;
+            exportCanvas.height = sourceCanvas.height;
+            const exportContext = exportCanvas.getContext('2d');
+            exportContext.drawImage(sourceCanvas, 0, 0);
 
-                        // Draw a marker if the HTML marker isn't captured
-                        if (marker && marker.getElement()) {
-                            // ... (marker drawing logic remains the same as original)
-                            // This part is optional if the map tiles are visible; 
-                            // the red circle is a fallback.
-                        }
-                        mapImage = exportCanvas.toDataURL('image/png');
-                    } catch (e) {
-                        console.warn('Canvas export failed:', e);
-                    }
-                    resolve();
-                });
-                map.triggerRepaint();
-            });
+            if (marker && marker.getElement()) {
+                const mapRect = sourceCanvas.getBoundingClientRect();
+                const markerRect = marker.getElement().getBoundingClientRect();
+                const scaleX = sourceCanvas.width / mapRect.width;
+                const scaleY = sourceCanvas.height / mapRect.height;
+                const pinX = (markerRect.left + markerRect.width / 2 - mapRect.left) * scaleX;
+                const pinY = (markerRect.bottom - mapRect.top) * scaleY;
+                exportContext.fillStyle = '#e53935';
+                exportContext.beginPath();
+                exportContext.arc(pinX, pinY - 13 * scaleY, 10 * scaleX, 0, Math.PI * 2);
+                exportContext.fill();
+                exportContext.beginPath();
+                exportContext.moveTo(pinX - 7 * scaleX, pinY - 8 * scaleY);
+                exportContext.lineTo(pinX + 7 * scaleX, pinY - 8 * scaleY);
+                exportContext.lineTo(pinX, pinY);
+                exportContext.closePath();
+                exportContext.fill();
+                exportContext.fillStyle = '#ffffff';
+                exportContext.beginPath();
+                exportContext.arc(pinX, pinY - 13 * scaleY, 3.5 * scaleX, 0, Math.PI * 2);
+                exportContext.fill();
+            }
+            mapImage = exportCanvas.toDataURL('image/png');
         } catch (imageError) {
-            console.warn('Map image capture failed:', imageError);
+            console.warn('گرفتن تصویر نقشه ممکن نشد:', imageError);
         }
 
-        const res = await fetch(API_BASE + '/api/bale/location', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                initData: window.Bale.WebApp.initData,
-                lat: selectedCoordinates.lat,
-                lng: selectedCoordinates.lng,
-                address: selectedAddress,
-                image_data: mapImage
-            })
-        });
-        const data = await res.json();
-        if (!data.success) throw new Error(data.detail || data.message || 'Submission failed');
-        
+        // Build the export payload as compact JSON, wrapped in a marker
+        // the bot will look for: <<<KOWSAR_ADDRESS>>> ... <<<END>>>
+        const payload = {
+            lat: selectedCoordinates.lat,
+            lng: selectedCoordinates.lng,
+            address: selectedAddress,
+            image: mapImage
+        };
+        const exportText = '<<<KOWSAR_ADDRESS>>>' + JSON.stringify(payload) + '<<<END>>>';
+
+        // Show preview box + try clipboard
+        document.getElementById('clipboardPreview').value = exportText;
         document.getElementById('confirmation').style.display = 'none';
-        
-        if (data.notification_sent) {
-            const sentText = data.photo_sent ? 'map image and address' : 'text address and map link';
-            document.getElementById('status').innerText = 'Address saved. ' + sentText + ' sent to your bot chat. Closing...';
-            setTimeout(function() {
-                try {
-                    if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
-                        window.Bale.WebApp.close();
-                    }
-                } catch (closeError) { console.warn('Mini App close failed:', closeError); }
-            }, 1000);
+        document.getElementById('clipboardBox').style.display = 'block';
+        document.getElementById('status').innerText = 'داده آماده شد. در ربات جای‌گذاری کنید.';
+
+        let copied = false;
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(exportText);
+                copied = true;
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = exportText;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                copied = document.execCommand('copy');
+                ta.remove();
+            }
+        } catch (_) { copied = false; }
+
+        if (copied) {
+            document.getElementById('clipboardBox').querySelector('h3').innerText = '✅ داده کپی شد — به ربات برگردید و جای‌گذاری کنید';
         } else {
-            document.getElementById('status').innerText = 'Address saved, but confirmation message failed. Please do not close this window.';
-            yesButton.disabled = false;
+            document.getElementById('clipboardBox').querySelector('h3').innerText = '⚠️ کپی خودکار انجام نشد — متن زیر را دستی انتخاب و کپی کنید';
         }
+
+        // Try to close the mini-app so the user lands back in the chat
+        // (small delay so they can see the confirmation)
+        setTimeout(function() {
+            try {
+                if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
+                    window.Bale.WebApp.close();
+                }
+            } catch (e) { console.warn('Mini App close failed:', e); }
+        }, 400);
     } catch (err) {
         yesButton.disabled = false;
-        document.getElementById('status').innerText = 'Submission error: ' + err.message;
+        document.getElementById('status').innerText = 'خطا: ' + err.message;
     }
 }
 
@@ -375,13 +336,39 @@ function rejectLocation() {
     selectionVersion++; selectedAddress = ''; selectedCoordinates = null;
     document.getElementById('latitude').value = ''; document.getElementById('longitude').value = '';
     document.getElementById('confirmation').style.display = 'none';
+    document.getElementById('clipboardBox').style.display = 'none';
     if (marker) { marker.remove(); marker = null; }
-    document.getElementById('status').innerText = 'Please select the correct location again.';
+    document.getElementById('status').innerText = 'لطفاً موقعیت صحیح را مجدداً انتخاب کنید.';
+}
+
+async function copyToClipboardAgain() {
+    const text = document.getElementById('clipboardPreview').value;
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); ta.remove();
+        }
+        alert('متن دوباره کپی شد.');
+    } catch (_) {
+        alert('کپی انجام نشد. لطفاً متن را دستی انتخاب کنید.');
+    }
+}
+
+function closeMiniApp() {
+    try {
+        if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
+            window.Bale.WebApp.close();
+        }
+    } catch (e) { console.warn('Mini App close failed:', e); }
 }
 
 function findMyLocation() {
-    if (!navigator.geolocation) { alert('Your browser does not support geolocation.'); return; }
-    document.getElementById('status').innerText = 'Detecting your current location...';
+    if (!navigator.geolocation) { alert('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.'); return; }
+    document.getElementById('status').innerText = 'در حال شناسایی موقعیت فعلی شما...';
     navigator.geolocation.getCurrentPosition(
         function(position) {
             const lat = position.coords.latitude, lng = position.coords.longitude;
@@ -389,8 +376,8 @@ function findMyLocation() {
             selectLocation(lat, lng);
         },
         function() {
-            document.getElementById('status').innerText = 'Could not access your current location.';
-            alert('Please enable location access in your browser.');
+            document.getElementById('status').innerText = 'دسترسی به موقعیت فعلی امکان‌پذیر نیست.';
+            alert('لطفاً دسترسی موقعیت مکانی را در مرورگر فعال کنید.');
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
@@ -404,11 +391,12 @@ function resetMap() {
     document.getElementById('searchInput').value = '';
     document.getElementById('searchResults').style.display = 'none';
     document.getElementById('confirmation').style.display = 'none';
-    document.getElementById('status').innerText = 'Map reset to initial location.';
+    document.getElementById('clipboardBox').style.display = 'none';
+    document.getElementById('status').innerText = 'نقشه به موقعیت اولیه بازگشت.';
 }
 
-map.on('load', function() { if (authReady) document.getElementById('status').innerText = 'Map ready. Select your location.'; });
-map.on('error', function(e) { console.error('Map error:', e.error); });
+map.on('load', function() { document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.'; });
+map.on('error', function(e) { console.error('خطای نقشه:', e.error); });
 </script>
 </body>
 </html>
