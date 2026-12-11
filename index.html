@@ -130,6 +130,10 @@ let selectedCoordinates = null;
 let selectionVersion = 0;
 let marker = null;
 
+// ---- بررسی پارامتر آدرس فعلی از query string ----
+const urlParams = new URLSearchParams(window.location.search);
+const currentAddressFromServer = (urlParams.get('current_address') || '').trim();
+
 const map = new maplibregl.Map({
     container: 'map',
     style: {
@@ -145,6 +149,70 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: t
 map.touchZoomRotate.enable();
 map.touchZoomRotate.enableRotation();
 
+// ---- اگر آدرس فعلی از سرور آمده، کادر تأیید/رد نمایش بده ----
+if (currentAddressFromServer) {
+    showCurrentAddressPrompt(currentAddressFromServer);
+}
+
+function showCurrentAddressPrompt(address) {
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff3e0; border:2px solid #ef6c00; border-radius:12px; padding:18px; margin-bottom:12px;';
+    box.innerHTML = `
+        <h3 style="margin:0 0 10px; color:#e65100;">📍 آدرسی که از شما در سامانه داریم</h3>
+        <p style="margin:0 0 14px; line-height:2; font-size:14px; overflow-wrap:anywhere;">${escapeHtml(address)}</p>
+        <p style="margin:0 0 14px; font-weight:600;">آیا این آدرس صحیح است؟</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="addrYesBtn" style="background:#2e7d32; flex:1 1 200px;">✅ بله، همین درست است (نمایش روی نقشه)</button>
+            <button id="addrNoBtn" style="background:#d32f2f; flex:1 1 200px;">❌ نه، می‌خواهم آدرس جدید انتخاب کنم</button>
+        </div>
+    `;
+    document.querySelector('.container').insertBefore(box, document.querySelector('.search-box'));
+
+    document.getElementById('addrYesBtn').onclick = function() {
+        geocodeAndShow(address);
+        box.remove();
+    };
+
+    document.getElementById('addrNoBtn').onclick = function() {
+        const notice = document.createElement('div');
+        notice.style.cssText = 'background:#e3f2fd; border:2px solid #1565c0; border-radius:12px; padding:14px; margin-bottom:12px; line-height:2; font-size:14px; overflow-wrap:anywhere;';
+        notice.innerHTML = '<strong>آدرسی که قبلاً از شما داشتیم:</strong><br>' + escapeHtml(address) +
+            '<br><br>لطفاً آدرس جدید خود را روی نقشه انتخاب و تأیید کنید.';
+        document.querySelector('.container').insertBefore(notice, document.querySelector('.search-box'));
+        box.remove();
+        document.getElementById('status').innerText = 'روی نقشه، موقعیت جدید را انتخاب کنید.';
+    };
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
+}
+
+async function geocodeAndShow(address) {
+    document.getElementById('status').innerText = 'در حال یافتن موقعیت آدرس روی نقشه...';
+    try {
+        const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
+            q: address, format: 'jsonv2', limit: '1'
+        });
+        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        const data = await response.json();
+        if (!data.length) {
+            document.getElementById('status').innerText = 'موقعیت آدرس فعلی روی نقشه پیدا نشد. لطفاً روی نقشه انتخاب کنید.';
+            return;
+        }
+        const lat = parseFloat(data[0].lat);
+        const lng = parseFloat(data[0].lon);
+        map.flyTo({ center: [lng, lat], zoom: 16, essential: true });
+        selectLocation(lat, lng, address);
+        document.getElementById('status').innerText = 'آدرس فعلی روی نقشه نمایش داده شد. اگر درست است تأیید کنید.';
+    } catch (err) {
+        document.getElementById('status').innerText = 'خطا در یافتن موقعیت آدرس فعلی.';
+    }
+}
+
+// ---- انتخاب موقعیت ----
 async function selectLocation(lat, lng, fallbackAddress = '') {
     const currentVersion = ++selectionVersion;
     selectedCoordinates = { lat, lng };
@@ -188,6 +256,7 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
 
 map.on('click', function(e) { selectLocation(e.lngLat.lat, e.lngLat.lng); });
 
+// ---- جستجو ----
 async function searchLocation() {
     const query = document.getElementById('searchInput').value.trim();
     if (!query) { alert('لطفاً نام شهر یا آدرس موردنظر را وارد کنید.'); return; }
@@ -228,6 +297,7 @@ async function searchLocation() {
 
 document.getElementById('searchInput').addEventListener('keydown', function(e) { if (e.key === 'Enter') searchLocation(); });
 
+// ---- تأیید و کپی ----
 async function confirmAndCopy() {
     if (!selectedAddress || !selectedCoordinates) { alert('ابتدا منتظر دریافت آدرس باشید.'); return; }
 
@@ -316,6 +386,7 @@ function closeMiniApp() {
     } catch (e) { console.warn('Mini App close failed:', e); }
 }
 
+// ---- موقعیت فعلی من ----
 function findMyLocation() {
     if (!navigator.geolocation) { alert('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.'); return; }
     document.getElementById('status').innerText = 'در حال شناسایی موقعیت فعلی شما...';
