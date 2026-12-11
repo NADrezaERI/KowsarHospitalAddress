@@ -121,7 +121,7 @@
 
     <div class="confirmation" id="confirmation">
         <h3>تأیید موقعیت انتخاب‌شده</h3>
-        <p>آیا آدرس نمایش‌داده‌شده مربوط به موقعیت موردنظر شماست؟</p>
+        <p>آدرس زیر بر اساس مختصات انتخاب‌شده است (برای مرجع مدیر). تأیید کنید تا داده برای ربات کپی شود.</p>
         <div id="selectedAddress">در حال دریافت آدرس...</div>
         <div class="confirm-buttons">
             <button class="yes-button" id="yesButton" onclick="confirmAndCopy()">بله، تأیید و کپی برای ربات</button>
@@ -175,7 +175,7 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: t
 map.touchZoomRotate.enable();
 map.touchZoomRotate.enableRotation();
 
-// ---- روی load: اگر آدرس از سرور آمده، فقط پیام و متن را نمایش بده (بدون geocode) ----
+// ---- روی load: اگر آدرس متنی از سرور آمده، فقط نمایش بده (بدون geocode) ----
 map.on('load', function() {
     if (currentAddressFromServer) {
         document.getElementById('showHint').style.display = 'block';
@@ -225,7 +225,7 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
     if (currentVersion !== selectionVersion) return;
     document.getElementById('selectedAddress').innerText = selectedAddress;
     document.getElementById('yesButton').disabled = false;
-    document.getElementById('status').innerText = 'لطفاً صحت آدرس را بررسی و تأیید کنید.';
+    document.getElementById('status').innerText = 'لطفاً موقعیت انتخاب‌شده را تأیید و کپی کنید.';
 }
 
 map.on('click', function(e) { selectLocation(e.lngLat.lat, e.lngLat.lng); });
@@ -282,7 +282,8 @@ async function confirmAndCopy() {
         const payload = {
             lat: Number(selectedCoordinates.lat.toFixed(7)),
             lng: Number(selectedCoordinates.lng.toFixed(7)),
-            address: selectedAddress.slice(0, 800)
+            address: selectedAddress.slice(0, 800),
+            text_address: currentAddressFromServer ? currentAddressFromServer.slice(0, 800) : null
         };
         const exportText = '<<<KOWSAR_ADDRESS>>>' + JSON.stringify(payload) + '<<<END>>>';
 
