@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ثبت آدرس محل سکونت</title>
+
+    <script src="https://tapi.bale.ai/miniapp.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Vazirmatn', Tahoma, sans-serif;
+            background: #f3f5f8;
+            color: #263238;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 28px 22px;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+            text-align: center;
+        }
+        h2 { margin: 0 0 14px; color: #1565c0; font-size: 21px; }
+        p { font-size: 14px; line-height: 1.9; color: #444; margin: 10px 0; }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 4px solid #e0e0e0;
+            border-top-color: #1565c0;
+            border-radius: 50%;
+            margin: 20px auto;
+            animation: spin 0.9s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        button {
+            border: none;
+            padding: 14px 20px;
+            border-radius: 10px;
+            background: #1565c0;
+            color: white;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            width: 100%;
+            margin-top: 12px;
+        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.success { background: #2e7d32; }
+        button.danger { background: #d32f2f; }
+        .status {
+            margin-top: 16px;
+            padding: 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            line-height: 1.9;
+        }
+        .status.info    { background: #e3f2fd; color: #0d47a1; }
+        .status.success { background: #e8f5e9; color: #1b5e20; }
+        .status.error   { background: #ffebee; color: #b71c1c; }
+        .preview {
+            background: #f3f5f8;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 12px;
+            direction: ltr;
+            text-align: left;
+            margin-top: 12px;
+            max-height: 120px;
+            overflow: auto;
+            display: none;
+            word-break: break-all;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2 id="title">📥 ثبت آدرس محل سکونت</h2>
+        <p id="intro">
+            در حال خواندن آدرس از حافظه (کلیپ‌بورد) شما...
+        </p>
+        <div class="spinner" id="spinner"></div>
+
+        <div class="status info hidden" id="statusBox"></div>
+        <div class="preview" id="preview"></div>
+
+        <button id="retryButton" class="hidden" onclick="tryReadClipboard()">🔄 تلاش مجدد</button>
+        <button id="closeButton" class="hidden" onclick="closeMiniApp()">بازگشت به ربات</button>
+    </div>
+
+<script>
+const API_BASE = '__API_BASE__';
+const MARKER_START = '<<<KOWSAR_ADDRESS>>>';
+const MARKER_END = '<<<END>>>';
+
+const spinner = document.getElementById('spinner');
+const statusBox = document.getElementById('statusBox');
+const previewEl = document.getElementById('preview');
+const retryBtn = document.getElementById('retryButton');
+const closeBtn = document.getElementById('closeButton');
+const titleEl = document.getElementById('title');
+const introEl = document.getElementById('intro');
+
+function setStatus(kind, message) {
+    statusBox.className = 'status ' + kind;
+    statusBox.innerText = message;
+    statusBox.classList.remove('hidden');
+}
+
+function hideSpinner() { spinner.classList.add('hidden'); }
+
+function showRetry() { retryBtn.classList.remove('hidden'); }
+function hideRetry() { retryBtn.classList.add('hidden'); }
+
+function showClose() { closeBtn.classList.remove('hidden'); }
+function hideClose() { closeBtn.classList.add('hidden'); }
+
+function closeMiniApp() {
+    try {
+        if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
+            window.Bale.WebApp.close();
+        }
+    } catch (e) { console.warn('Close failed:', e); }
+}
+
+async function readClipboard() {
+    // Try the modern async API first
+    if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+            const text = await navigator.clipboard.readText();
+            if (text) return text;
+        } catch (err) {
+            console.warn('navigator.clipboard.readText failed:', err);
+        }
+    }
+    // Fallback: hidden textarea + paste event.
+    // In Bale Mini App WebView, execCommand('paste') is usually blocked,
+    // so we rely on a user-initiated paste on a focused textarea.
+    return await promptManualPaste();
+}
+
+function promptManualPaste() {
+    return new Promise((resolve) => {
+        hideSpinner();
+        titleEl.innerText = '📋 جای‌گذاری دستی';
+        introEl.innerText =
+            'مرورگر اجازه خواندن خودکار کلیپ‌بورد را نداد. ' +
+            'لطفاً در کادر زیر جای‌گذاری (Paste) کنید و سپس دکمه تأیید را بزنید.';
+
+        const ta = document.createElement('textarea');
+        ta.placeholder = 'این‌جا جای‌گذاری کنید (Paste)...';
+        ta.style.cssText =
+            'width:100%; height:110px; font-family:monospace; font-size:12px; direction:ltr;' +
+            'padding:10px; border:1px solid #ccc; border-radius:8px; resize:vertical; margin-top:10px;';
+        document.querySelector('.card').insertBefore(ta, retryBtn);
+
+        const confirmBtn = document.createElement('button');
+        confirmBtn.innerText = '✅ تأیید و ارسال';
+        confirmBtn.className = 'success';
+        confirmBtn.onclick = () => {
+            const val = ta.value.trim();
+            if (!val) { setStatus('error', 'متن جای‌گذاری نشده است.'); return; }
+            confirmBtn.disabled = true;
+            resolve(val);
+        };
+        document.querySelector('.card').insertBefore(confirmBtn, retryBtn);
+
+        retryBtn.classList.remove('hidden');
+        retryBtn.onclick = () => location.reload();
+    });
+}
+
+function extractPayload(text) {
+    if (!text || !text.includes(MARKER_START) || !text.includes(MARKER_END)) {
+        return null;
+    }
+    try {
+        const start = text.indexOf(MARKER_START) + MARKER_START.length;
+        const end = text.indexOf(MARKER_END, start);
+        const raw = text.slice(start, end).trim();
+        const data = JSON.parse(raw);
+        const lat = Number(data.lat);
+        const lng = Number(data.lng);
+        const address = String(data.address || '').trim();
+        if (!address || !isFinite(lat) || !isFinite(lng)) return null;
+        if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+        return { lat, lng, address };
+    } catch (e) {
+        console.warn('Parse failed:', e);
+        return null;
+    }
+}
+
+async function submitToServer(payload, initData) {
+    const res = await fetch(API_BASE + '/api/miniapp/submit-address', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            initData: initData,
+            lat: payload.lat,
+            lng: payload.lng,
+            address: payload.address
+        })
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+        throw new Error(data.detail || data.error || ('HTTP ' + res.status));
+    }
+    return data;
+}
+
+async function tryReadClipboard() {
+    hideRetry();
+    hideClose();
+    spinner.classList.remove('hidden');
+    statusBox.classList.add('hidden');
+    previewEl.style.display = 'none';
+    titleEl.innerText = '📥 ثبت آدرس محل سکونت';
+    introEl.innerText = 'در حال خواندن آدرس از حافظه (کلیپ‌بورد) شما...';
+
+    // 1. Check we are inside Bale Mini App
+    if (!window.Bale || !window.Bale.WebApp || !window.Bale.WebApp.initData) {
+        hideSpinner();
+        setStatus('error', 'این صفحه باید از داخل مینی‌اپ بله باز شود.');
+        return;
+    }
+    const initData = window.Bale.WebApp.initData;
+
+    // 2. Read clipboard
+    let clipText = '';
+    try {
+        clipText = await readClipboard();
+    } catch (e) {
+        console.warn('Clipboard read failed:', e);
+    }
+
+    // 3. Extract payload
+    const payload = extractPayload(clipText);
+    if (!payload) {
+        hideSpinner();
+        titleEl.innerText = '⚠️ آدرسی در حافظه پیدا نشد';
+        introEl.innerText =
+            'لطفاً ابتدا از دکمه «📍 ثبت یا ویرایش نشانی محل سکونت» استفاده کنید، ' +
+            'موقعیت را تأیید و کپی کنید، سپس دوباره این دکمه را بزنید.';
+        previewEl.style.display = 'block';
+        previewEl.innerText = clipText
+            ? 'محتوای فعلی کلیپ‌بورد:\n' + clipText.slice(0, 500)
+            : '(کلیپ‌بورد خالی است)';
+        showRetry();
+        showClose();
+        return;
+    }
+
+    // 4. Show preview of parsed payload
+    previewEl.style.display = 'block';
+    previewEl.innerText =
+        'مختصات: ' + payload.lat.toFixed(6) + ', ' + payload.lng.toFixed(6) + '\n' +
+        'آدرس: ' + payload.address;
+
+    // 5. POST to server
+    introEl.innerText = 'در حال ارسال به سرور...';
+    try {
+        const result = await submitToServer(payload, initData);
+        hideSpinner();
+        titleEl.innerText = '✅ ثبت شد';
+        introEl.innerText =
+            'نشانی شما با موفقیت ثبت و برای واحد منابع انسانی ارسال شد.\n\n' +
+            'نام: ' + (result.personnel && result.personnel.name ? result.personnel.name : '—') + '\n' +
+            'کد پرسنلی: ' + (result.personnel && result.personnel.personnel_code ? result.personnel.personnel_code : '—');
+        setStatus('success', 'تأییدیه همراه با لینک نقشه در گفتگوی ربات ارسال شد.');
+        showClose();
+        setTimeout(closeMiniApp, 2500);
+    } catch (err) {
+        hideSpinner();
+        titleEl.innerText = '❌ ارسال ناموفق';
+        setStatus('error', 'خطا: ' + (err.message || 'نامشخص'));
+        showRetry();
+        showClose();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    // Small delay so Bale.WebApp is fully initialized
+    setTimeout(tryReadClipboard, 200);
+});
+</script>
+</body>
+</html>
