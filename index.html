@@ -26,6 +26,12 @@
             line-height: 1.9; font-size: 14px;
         }
         .show-hint strong { color: #1b5e20; }
+        .show-hint .addr-box {
+            display: block; margin-top: 10px; padding: 12px;
+            background: #ffffff; border: 1px solid #a5d6a7;
+            border-radius: 8px; line-height: 2; overflow-wrap: anywhere;
+            font-size: 14px; color: #1b5e20;
+        }
         .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
         .search-box input { flex: 1; min-width: 0; padding: 13px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; }
         .search-box input:focus { border-color: #1565c0; }
@@ -79,8 +85,10 @@
 
 <div class="container">
     <div class="show-hint" id="showHint">
-        <strong>📍 این آدرس شما روی نقشه نمایش داده می‌شود.</strong><br>
-        اگر موقعیت دقیق‌تر را می‌خواهید، روی نقشه لمس کنید. سپس دکمه «تأیید و کپی» را بزنید.
+        <strong>📍 این آدرسی است که تأیید کردید:</strong>
+        <span class="addr-box" id="showHintAddress">—</span>
+        <br>
+        حالا این آدرس را روی نقشه نشان دهید: با جستجو یا لمس روی نقشه، موقعیت دقیق آن را انتخاب کنید.
     </div>
     <div class="search-box">
         <input type="text" id="searchInput" placeholder="نام شهر، خیابان یا آدرس را وارد کنید...">
@@ -92,7 +100,7 @@
         <strong>راهنمای استفاده از نقشه:</strong><br>
         • حرکت نقشه: با یک انگشت نقشه را جابه‌جا کنید.<br>
         • بزرگ‌نمایی و چرخش: از دو انگشت استفاده کنید.<br>
-        • اصلاح موقعیت: روی نقطه موردنظر لمس کنید.
+        • انتخاب موقعیت: روی نقطه موردنظر لمس کنید.
     </div>
     <div class="coordinates">
         <h3>مختصات موقعیت انتخاب‌شده</h3>
@@ -108,7 +116,7 @@
             <button class="gps" onclick="findMyLocation()">موقعیت فعلی من</button>
             <button class="reset" onclick="resetMap()">بازگشت به موقعیت اولیه</button>
         </div>
-        <div id="status">در حال آماده‌سازی نقشه...</div>
+        <div id="status">برای انتخاب موقعیت، روی نقشه لمس کنید یا از قسمت جستجو استفاده کنید.</div>
     </div>
 
     <div class="confirmation" id="confirmation">
@@ -145,6 +153,13 @@ const urlParams = new URLSearchParams(window.location.search);
 const currentAddressFromServer = (urlParams.get('current_address') || '').trim();
 const hint = (urlParams.get('hint') || '').trim();
 
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = String(text);
+    return div.innerHTML;
+}
+
+// ---- نقشه ----
 const map = new maplibregl.Map({
     container: 'map',
     style: {
@@ -160,39 +175,16 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: t
 map.touchZoomRotate.enable();
 map.touchZoomRotate.enableRotation();
 
-// ---- اگر آدرس از سرور آمده، geocode و روی نقشه نمایش بده ----
-map.on('load', async function() {
+// ---- روی load: اگر آدرس از سرور آمده، فقط پیام و متن را نمایش بده (بدون geocode) ----
+map.on('load', function() {
     if (currentAddressFromServer) {
-        if (hint === 'show_on_map') {
-            document.getElementById('showHint').style.display = 'block';
-        }
-        document.getElementById('status').innerText = 'در حال یافتن موقعیت آدرس روی نقشه...';
-        await geocodeAndShow(currentAddressFromServer);
+        document.getElementById('showHint').style.display = 'block';
+        document.getElementById('showHintAddress').textContent = currentAddressFromServer;
+        document.getElementById('status').innerText = 'این آدرس تأییدشده است. لطفاً موقعیت دقیق آن را روی نقشه انتخاب کنید.';
     } else {
         document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.';
     }
 });
-
-async function geocodeAndShow(address) {
-    try {
-        const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
-            q: address, format: 'jsonv2', limit: '1'
-        });
-        const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-        const data = await response.json();
-        if (!data.length) {
-            document.getElementById('status').innerText = 'موقعیت این آدرس روی نقشه پیدا نشد. لطفاً با کلیک روی نقشه یا جستجو انتخاب کنید.';
-            return;
-        }
-        const lat = parseFloat(data[0].lat);
-        const lng = parseFloat(data[0].lon);
-        map.flyTo({ center: [lng, lat], zoom: 16, essential: true });
-        selectLocation(lat, lng, address);
-        document.getElementById('status').innerText = 'آدرس روی نقشه نمایش داده شد. اگر درست است تأیید و کپی کنید.';
-    } catch (err) {
-        document.getElementById('status').innerText = 'خطا در یافتن موقعیت آدرس. لطفاً با کلیک روی نقشه یا جستجو انتخاب کنید.';
-    }
-}
 
 // ---- انتخاب موقعیت ----
 async function selectLocation(lat, lng, fallbackAddress = '') {
