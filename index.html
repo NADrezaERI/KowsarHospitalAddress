@@ -20,39 +20,12 @@
         header h2 { margin: 0; font-size: 23px; }
         header p { margin: 8px 0 0; font-size: 14px; }
         .container { max-width: 1100px; margin: 15px auto; padding: 12px; }
-
-        /* ---- مرحله 0: کارت تأیید/رد آدرس فعلی ---- */
-        #initialOverlay {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.55);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 9999; padding: 20px;
+        .show-hint {
+            display: none; background: #e8f5e9; border: 2px solid #2e7d32;
+            border-radius: 12px; padding: 16px; margin-bottom: 12px;
+            line-height: 1.9; font-size: 14px;
         }
-        #initialOverlay .card {
-            background: white; border-radius: 16px; padding: 26px 22px;
-            max-width: 480px; width: 100%; box-shadow: 0 8px 30px rgba(0,0,0,0.25);
-        }
-        #initialOverlay h3 { margin: 0 0 14px; color: #e65100; font-size: 20px; text-align: center; }
-        #initialOverlay .addr-text {
-            background: #fff3e0; border: 1px solid #ffb74d; border-radius: 10px;
-            padding: 14px; margin-bottom: 16px; line-height: 2; font-size: 14px;
-            overflow-wrap: anywhere;
-        }
-        #initialOverlay .question { font-weight: 700; margin-bottom: 14px; text-align: center; font-size: 15px; }
-        #initialOverlay .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
-        #initialOverlay .btn-row button { flex: 1 1 180px; padding: 14px 16px; font-size: 14px; }
-        #initialOverlay .btn-yes { background: #2e7d32; }
-        #initialOverlay .btn-no  { background: #d32f2f; }
-
-        #newAddressForm { display: none; margin-top: 16px; }
-        #newAddressForm label { display: block; font-weight: 600; margin-bottom: 8px; font-size: 14px; }
-        #newAddressForm textarea {
-            width: 100%; min-height: 90px; padding: 12px; border: 1px solid #ccc;
-            border-radius: 8px; font-family: inherit; font-size: 14px; resize: vertical;
-            line-height: 1.8;
-        }
-        #newAddressForm .form-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-        #newAddressForm .form-actions button { flex: 1 1 140px; }
-
+        .show-hint strong { color: #1b5e20; }
         .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
         .search-box input { flex: 1; min-width: 0; padding: 13px; border: 1px solid #ccc; border-radius: 8px; font-family: inherit; font-size: 14px; outline: none; }
         .search-box input:focus { border-color: #1565c0; }
@@ -99,37 +72,16 @@
 </head>
 <body>
 
-<!-- ============================================================= -->
-<!-- مرحله 0: کارت تأیید/رد آدرس فعلی                              -->
-<!-- ============================================================= -->
-<div id="initialOverlay">
-    <div class="card">
-        <h3>📍 آدرسی که از شما در سامانه داریم</h3>
-        <div class="addr-text" id="initialAddressText">—</div>
-        <div class="question">آیا این آدرس صحیح است؟</div>
-        <div class="btn-row">
-            <button class="btn-yes" id="addrYesBtn">✅ بله، این آدرس من است</button>
-            <button class="btn-no"  id="addrNoBtn">❌ نه، این آدرس من نیست</button>
-        </div>
-
-        <!-- فرم ورود آدرس جدید (فقط اگر کاربر «نه» بزند) -->
-        <div id="newAddressForm">
-            <label for="newAddressInput">آدرس صحیح خود را بنویسید:</label>
-            <textarea id="newAddressInput" placeholder="مثال: تهران، خیابان ولیعصر، پلاک ۱۰، واحد ۳"></textarea>
-            <div class="form-actions">
-                <button class="btn-yes" id="newAddressSubmit">نمایش روی نقشه</button>
-                <button style="background:#757575;" id="newAddressCancel">بازگشت</button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <header>
     <h2>سامانه انتخاب موقعیت مکانی</h2>
     <p>موقعیت موردنظر خود را انتخاب، تأیید و سپس در ربات جای‌گذاری کنید</p>
 </header>
 
 <div class="container">
+    <div class="show-hint" id="showHint">
+        <strong>📍 این آدرس شما روی نقشه نمایش داده می‌شود.</strong><br>
+        اگر موقعیت دقیق‌تر را می‌خواهید، روی نقشه لمس کنید. سپس دکمه «تأیید و کپی» را بزنید.
+    </div>
     <div class="search-box">
         <input type="text" id="searchInput" placeholder="نام شهر، خیابان یا آدرس را وارد کنید...">
         <button id="searchButton" onclick="searchLocation()">جستجو</button>
@@ -156,7 +108,7 @@
             <button class="gps" onclick="findMyLocation()">موقعیت فعلی من</button>
             <button class="reset" onclick="resetMap()">بازگشت به موقعیت اولیه</button>
         </div>
-        <div id="status">در انتظار تأیید آدرس فعلی...</div>
+        <div id="status">در حال آماده‌سازی نقشه...</div>
     </div>
 
     <div class="confirmation" id="confirmation">
@@ -187,13 +139,12 @@ let selectedAddress = '';
 let selectedCoordinates = null;
 let selectionVersion = 0;
 let marker = null;
-let flowStage = 'awaiting-current-address'; // awaiting-current-address | entering-new-address | map-active
 
-// ---- خواندن آدرس فعلی از query string ----
+// ---- خواندن query string ----
 const urlParams = new URLSearchParams(window.location.search);
 const currentAddressFromServer = (urlParams.get('current_address') || '').trim();
+const hint = (urlParams.get('hint') || '').trim();
 
-// ---- نقشه ----
 const map = new maplibregl.Map({
     container: 'map',
     style: {
@@ -209,65 +160,20 @@ map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: t
 map.touchZoomRotate.enable();
 map.touchZoomRotate.enableRotation();
 
-// ---- راه‌اندازی مرحله 0 ----
-function initInitialStep() {
-    const overlay = document.getElementById('initialOverlay');
-    const addrText = document.getElementById('initialAddressText');
-    const yesBtn = document.getElementById('addrYesBtn');
-    const noBtn = document.getElementById('addrNoBtn');
-    const form = document.getElementById('newAddressForm');
-    const formInput = document.getElementById('newAddressInput');
-    const formSubmit = document.getElementById('newAddressSubmit');
-    const formCancel = document.getElementById('newAddressCancel');
-
-    if (!currentAddressFromServer) {
-        // آدرس فعلی وجود ندارد → مستقیم به نقشه برو
-        overlay.style.display = 'none';
-        flowStage = 'map-active';
-        document.getElementById('status').innerText = 'روی نقشه، موقعیت موردنظر خود را انتخاب کنید.';
-        return;
+// ---- اگر آدرس از سرور آمده، geocode و روی نقشه نمایش بده ----
+map.on('load', async function() {
+    if (currentAddressFromServer) {
+        if (hint === 'show_on_map') {
+            document.getElementById('showHint').style.display = 'block';
+        }
+        document.getElementById('status').innerText = 'در حال یافتن موقعیت آدرس روی نقشه...';
+        await geocodeAndShow(currentAddressFromServer);
+    } else {
+        document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.';
     }
+});
 
-    addrText.innerText = currentAddressFromServer;
-
-    // ✅ بله → آدرس روی نقشه نمایش داده شود
-    yesBtn.onclick = function() {
-        overlay.style.display = 'none';
-        flowStage = 'map-active';
-        document.getElementById('status').innerText = 'در حال نمایش آدرس فعلی روی نقشه...';
-        geocodeAndShow(currentAddressFromServer, 'آدرس فعلی شما روی نقشه نمایش داده شد. اگر درست است آن را تأیید و کپی کنید.');
-    };
-
-    // ❌ نه → فرم ورود آدرس جدید باز شود
-    noBtn.onclick = function() {
-        document.querySelector('.question').style.display = 'none';
-        document.querySelector('.btn-row').style.display = 'none';
-        form.style.display = 'block';
-        formInput.focus();
-        flowStage = 'entering-new-address';
-    };
-
-    // ارسال آدرس جدید نوشتاری
-    formSubmit.onclick = function() {
-        const newAddr = formInput.value.trim();
-        if (!newAddr) { alert('لطفاً آدرس جدید را وارد کنید.'); return; }
-        overlay.style.display = 'none';
-        flowStage = 'map-active';
-        document.getElementById('status').innerText = 'در حال یافتن آدرس جدید روی نقشه...';
-        geocodeAndShow(newAddr, 'آدرس جدید شما روی نقشه نمایش داده شد. اگر درست است آن را تأیید و کپی کنید.');
-    };
-
-    formCancel.onclick = function() {
-        form.style.display = 'none';
-        document.querySelector('.question').style.display = 'block';
-        document.querySelector('.btn-row').style.display = 'flex';
-        flowStage = 'awaiting-current-address';
-    };
-}
-
-// ---- geocode و نمایش روی نقشه ----
-async function geocodeAndShow(address, successMessage) {
-    document.getElementById('status').innerText = 'در حال یافتن موقعیت آدرس روی نقشه...';
+async function geocodeAndShow(address) {
     try {
         const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams({
             q: address, format: 'jsonv2', limit: '1'
@@ -275,20 +181,20 @@ async function geocodeAndShow(address, successMessage) {
         const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
         const data = await response.json();
         if (!data.length) {
-            document.getElementById('status').innerText = 'موقعیت این آدرس روی نقشه پیدا نشد. لطفاً با کلیک روی نقشه یا جستجو، موقعیت صحیح را انتخاب کنید.';
+            document.getElementById('status').innerText = 'موقعیت این آدرس روی نقشه پیدا نشد. لطفاً با کلیک روی نقشه یا جستجو انتخاب کنید.';
             return;
         }
         const lat = parseFloat(data[0].lat);
         const lng = parseFloat(data[0].lon);
         map.flyTo({ center: [lng, lat], zoom: 16, essential: true });
         selectLocation(lat, lng, address);
-        document.getElementById('status').innerText = successMessage || 'آدرس روی نقشه نمایش داده شد.';
+        document.getElementById('status').innerText = 'آدرس روی نقشه نمایش داده شد. اگر درست است تأیید و کپی کنید.';
     } catch (err) {
-        document.getElementById('status').innerText = 'خطا در یافتن موقعیت آدرس. لطفاً با کلیک روی نقشه یا جستجو، موقعیت صحیح را انتخاب کنید.';
+        document.getElementById('status').innerText = 'خطا در یافتن موقعیت آدرس. لطفاً با کلیک روی نقشه یا جستجو انتخاب کنید.';
     }
 }
 
-// ---- انتخاب موقعیت (کلیک یا جستجو یا geocode) ----
+// ---- انتخاب موقعیت ----
 async function selectLocation(lat, lng, fallbackAddress = '') {
     const currentVersion = ++selectionVersion;
     selectedCoordinates = { lat, lng };
@@ -330,19 +236,10 @@ async function selectLocation(lat, lng, fallbackAddress = '') {
     document.getElementById('status').innerText = 'لطفاً صحت آدرس را بررسی و تأیید کنید.';
 }
 
-map.on('click', function(e) {
-    // فقط پس از عبور از مرحله 0، کلیک روی نقشه اثر داشته باشد
-    if (flowStage === 'map-active') {
-        selectLocation(e.lngLat.lat, e.lngLat.lng);
-    }
-});
+map.on('click', function(e) { selectLocation(e.lngLat.lat, e.lngLat.lng); });
 
 // ---- جستجو ----
 async function searchLocation() {
-    if (flowStage !== 'map-active') {
-        alert('ابتدا آدرس فعلی را تأیید یا رد کنید.');
-        return;
-    }
     const query = document.getElementById('searchInput').value.trim();
     if (!query) { alert('لطفاً نام شهر یا آدرس موردنظر را وارد کنید.'); return; }
 
@@ -471,12 +368,7 @@ function closeMiniApp() {
     } catch (e) { console.warn('Mini App close failed:', e); }
 }
 
-// ---- موقعیت فعلی من ----
 function findMyLocation() {
-    if (flowStage !== 'map-active') {
-        alert('ابتدا آدرس فعلی را تأیید یا رد کنید.');
-        return;
-    }
     if (!navigator.geolocation) { alert('مرورگر شما از موقعیت‌یابی پشتیبانی نمی‌کند.'); return; }
     document.getElementById('status').innerText = 'در حال شناسایی موقعیت فعلی شما...';
     navigator.geolocation.getCurrentPosition(
@@ -505,17 +397,7 @@ function resetMap() {
     document.getElementById('status').innerText = 'نقشه به موقعیت اولیه بازگشت.';
 }
 
-map.on('load', function() {
-    if (flowStage === 'map-active') {
-        document.getElementById('status').innerText = 'نقشه آماده است. موقعیت موردنظر خود را انتخاب کنید.';
-    }
-});
 map.on('error', function(e) { console.error('خطای نقشه:', e.error); });
-
-// ---- شروع ----
-document.addEventListener('DOMContentLoaded', function() {
-    initInitialStep();
-});
 </script>
 </body>
 </html>
