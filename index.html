@@ -49,7 +49,8 @@
         .maplibregl-ctrl-group { border-radius: 8px !important; }
         .clipboard-box { display: none; background: #e8f5e9; border: 2px solid #2e7d32; border-radius: 12px; padding: 18px; margin-top: 15px; }
         .clipboard-box h3 { margin-top: 0; color: #2e7d32; }
-        .clipboard-box textarea { width: 100%; height: 120px; font-family: monospace; font-size: 12px; direction: ltr; padding: 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
+        .clipboard-box p { font-size: 13px; line-height: 1.9; }
+        .clipboard-box textarea { width: 100%; height: 110px; font-family: monospace; font-size: 12px; direction: ltr; padding: 10px; border: 1px solid #ccc; border-radius: 8px; resize: vertical; }
 
         @media(max-width: 600px) {
             .container { padding: 8px; }
@@ -111,7 +112,7 @@
     </div>
 
     <div class="clipboard-box" id="clipboardBox">
-        <h3>✅ داده آماده است</h3>
+        <h3 id="clipboardTitle">✅ داده آماده است</h3>
         <p>این متن به‌طور خودکار در کلیپ‌بورد شما کپی شد. حالا:<br>
         ۱. به گفتگوی ربات بله برگردید.<br>
         ۲. در کادر پیام، <strong>جای‌گذاری (Paste)</strong> کنید.<br>
@@ -128,7 +129,6 @@ let selectedAddress = '';
 let selectedCoordinates = null;
 let selectionVersion = 0;
 let marker = null;
-let pendingExport = null;
 
 const map = new maplibregl.Map({
     container: 'map',
@@ -138,8 +138,7 @@ const map = new maplibregl.Map({
         layers: [{ id: 'osm-layer', type: 'raster', source: 'osm' }]
     },
     center: [initialLocation.lng, initialLocation.lat],
-    zoom: 14, bearing: 0, pitch: 0,
-    preserveDrawingBuffer: true
+    zoom: 14, bearing: 0, pitch: 0
 });
 
 map.addControl(new maplibregl.NavigationControl({ showCompass: true, showZoom: true, visualizePitch: false }), 'top-left');
@@ -236,59 +235,14 @@ async function confirmAndCopy() {
     yesButton.disabled = true;
 
     try {
-        let mapImage = null;
-        try {
-            await new Promise(function(resolve) {
-                let finished = false;
-                const done = function() { if (!finished) { finished = true; resolve(); } };
-                map.once('idle', done);
-                setTimeout(done, 900);
-            });
-            const sourceCanvas = map.getCanvas();
-            const exportCanvas = document.createElement('canvas');
-            exportCanvas.width = sourceCanvas.width;
-            exportCanvas.height = sourceCanvas.height;
-            const exportContext = exportCanvas.getContext('2d');
-            exportContext.drawImage(sourceCanvas, 0, 0);
-
-            if (marker && marker.getElement()) {
-                const mapRect = sourceCanvas.getBoundingClientRect();
-                const markerRect = marker.getElement().getBoundingClientRect();
-                const scaleX = sourceCanvas.width / mapRect.width;
-                const scaleY = sourceCanvas.height / mapRect.height;
-                const pinX = (markerRect.left + markerRect.width / 2 - mapRect.left) * scaleX;
-                const pinY = (markerRect.bottom - mapRect.top) * scaleY;
-                exportContext.fillStyle = '#e53935';
-                exportContext.beginPath();
-                exportContext.arc(pinX, pinY - 13 * scaleY, 10 * scaleX, 0, Math.PI * 2);
-                exportContext.fill();
-                exportContext.beginPath();
-                exportContext.moveTo(pinX - 7 * scaleX, pinY - 8 * scaleY);
-                exportContext.lineTo(pinX + 7 * scaleX, pinY - 8 * scaleY);
-                exportContext.lineTo(pinX, pinY);
-                exportContext.closePath();
-                exportContext.fill();
-                exportContext.fillStyle = '#ffffff';
-                exportContext.beginPath();
-                exportContext.arc(pinX, pinY - 13 * scaleY, 3.5 * scaleX, 0, Math.PI * 2);
-                exportContext.fill();
-            }
-            mapImage = exportCanvas.toDataURL('image/png');
-        } catch (imageError) {
-            console.warn('گرفتن تصویر نقشه ممکن نشد:', imageError);
-        }
-
-        // Build the export payload as compact JSON, wrapped in a marker
-        // the bot will look for: <<<KOWSAR_ADDRESS>>> ... <<<END>>>
+        // Compact text payload — no base64 image, so it fits easily in chat and clipboard.
         const payload = {
-            lat: selectedCoordinates.lat,
-            lng: selectedCoordinates.lng,
-            address: selectedAddress,
-            image: mapImage
+            lat: Number(selectedCoordinates.lat.toFixed(7)),
+            lng: Number(selectedCoordinates.lng.toFixed(7)),
+            address: selectedAddress.slice(0, 800)
         };
         const exportText = '<<<KOWSAR_ADDRESS>>>' + JSON.stringify(payload) + '<<<END>>>';
 
-        // Show preview box + try clipboard
         document.getElementById('clipboardPreview').value = exportText;
         document.getElementById('confirmation').style.display = 'none';
         document.getElementById('clipboardBox').style.display = 'block';
@@ -311,14 +265,11 @@ async function confirmAndCopy() {
             }
         } catch (_) { copied = false; }
 
-        if (copied) {
-            document.getElementById('clipboardBox').querySelector('h3').innerText = '✅ داده کپی شد — به ربات برگردید و جای‌گذاری کنید';
-        } else {
-            document.getElementById('clipboardBox').querySelector('h3').innerText = '⚠️ کپی خودکار انجام نشد — متن زیر را دستی انتخاب و کپی کنید';
-        }
+        const titleEl = document.getElementById('clipboardTitle');
+        titleEl.innerText = copied
+            ? '✅ داده کپی شد — به ربات برگردید و جای‌گذاری کنید'
+            : '⚠️ کپی خودکار انجام نشد — متن زیر را دستی انتخاب و کپی کنید';
 
-        // Try to close the mini-app so the user lands back in the chat
-        // (small delay so they can see the confirmation)
         setTimeout(function() {
             try {
                 if (window.Bale && window.Bale.WebApp && typeof window.Bale.WebApp.close === 'function') {
