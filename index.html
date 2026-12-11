@@ -235,7 +235,6 @@ async function confirmAndCopy() {
     yesButton.disabled = true;
 
     try {
-        // Compact text payload — no base64 image, so it fits easily in chat and clipboard.
         const payload = {
             lat: Number(selectedCoordinates.lat.toFixed(7)),
             lng: Number(selectedCoordinates.lng.toFixed(7)),
